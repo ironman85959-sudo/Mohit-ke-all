@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import kotlinx.coroutines.flow.combine
+import com.google.firebase.Timestamp
 import android.content.Context
 import com.example.R
 import com.example.data.model.CommentItem
@@ -41,15 +43,52 @@ class FeedAndContentRepository(
 
     // --- POSTS ---
 
+    // Web app (filtrom-dd311) ke posts padhta hai: uid/img/imgs/time/poll/votes/collab/cok
     fun observeActivePosts(): Flow<List<PostItem>> =
-        db.collection("posts")
-            .whereEqualTo("archived", false)
-            .snapshots()
-            .map { snap ->
-                snap.documents.mapNotNull { doc ->
-                    doc.toObject(PostItem::class.java, ServerTimestampBehavior.ESTIMATE)
-                }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+        combine(
+            db.collection("posts")
+                .orderBy("time", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(150)
+                .snapshots(),
+            db.collection("users").snapshots()
+        ) { postsSnap, usersSnap ->
+            val users = usersSnap.documents.associate { it.id to it.data.orEmpty() }
+            postsSnap.documents.mapNotNull { doc ->
+                val data = doc.data ?: return@mapNotNull null
+                webPostToItem(doc.id, data, users)
             }
+        }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun webPostToItem(
+        id: String,
+        d: Map<String, Any>,
+        users: Map<String, Map<String, Any>>
+    ): PostItem? {
+        val uid = d["uid"] as? String ?: return null
+        val u = users[uid].orEmpty()
+        val imgs = (d["imgs"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+        val one = (d["img"] as? String)?.takeIf { it.isNotBlank() }
+        val sched = (d["sched"] as? Number)?.toLong()
+        if (sched != null && sched > System.currentTimeMillis()) return null
+        return PostItem(
+            id = id,
+            userId = uid,
+            authorName = u["name"] as? String ?: "user",
+            authorColor = u["color"] as? String ?: "#3B4CCA",
+            authorPhoto = u["photo"] as? String,
+            text = d["text"] as? String ?: "",
+            imageUrls = if (imgs.isNotEmpty()) imgs else listOfNotNull(one),
+            pollOptions = (d["poll"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            pollVotes = (d["votes"] as? Map<String, Any>).orEmpty(),
+            likes = (d["likes"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            commentsCount = (d["comments"] as? List<*>)?.size ?: 0,
+            collabUid = d["collab"] as? String,
+            collabAccepted = d["cok"] as? Boolean ?: false,
+            scheduledAt = sched,
+            createdAt = d["time"] as? Timestamp
+        )
+    }
 
     fun observeArchivedPosts(uid: String): Flow<List<PostItem>> =
         db.collection("posts")

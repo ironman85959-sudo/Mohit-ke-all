@@ -1,0 +1,767 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.model.FiltromUtils
+import com.example.data.model.ReelItem
+import com.example.data.model.UiState
+import com.example.ui.components.AvatarBadge
+import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.ErrorStateCard
+import com.example.ui.components.LoadingCenter
+import com.example.ui.theme.FiltromAmber
+import com.example.ui.theme.FiltromRed
+import com.example.ui.viewmodel.FiltromViewModel
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReelsScreen(
+    vm: FiltromViewModel,
+    onOpenProfile: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reelsState by vm.reelsState.collectAsStateWithLifecycle()
+    val prefsState by vm.privatePrefsState.collectAsStateWithLifecycle()
+    val usersState by vm.usersState.collectAsStateWithLifecycle()
+
+    val prefs = (prefsState as? UiState.Success)?.data
+    val users = (usersState as? UiState.Success)?.data ?: emptyList()
+    val blocked = prefs?.blocked?.toSet() ?: emptySet()
+
+    var showStudio by remember { mutableStateOf(false) }
+    var studioPresetSound by remember { mutableStateOf<String?>(null) }
+    var activeCommentReel by remember { mutableStateOf<ReelItem?>(null) }
+    var activeShareReel by remember { mutableStateOf<ReelItem?>(null) }
+    var muted by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        when (val state = reelsState) {
+            is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LoadingCenter()
+            }
+            is UiState.Error -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                ErrorStateCard(state.message)
+            }
+            is UiState.Success -> {
+                val visibleReels = state.data.filter { it.userId !in blocked }
+                if (visibleReels.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            EmptyStateCard(
+                                icon = Icons.Rounded.Videocam,
+                                title = stringResource(R.string.empty_reels_title),
+                                subtitle = stringResource(R.string.empty_reels_subtitle)
+                            )
+                            Button(
+                                onClick = {
+                                    studioPresetSound = null
+                                    showStudio = true
+                                },
+                                modifier = Modifier.testTag("empty_create_reel_button")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Create Reel")
+                            }
+                        }
+                    }
+                } else {
+                    val pagerState = rememberPagerState { visibleReels.size }
+                    VerticalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize()
+                    ) { pageIdx ->
+                        val reel = visibleReels[pageIdx]
+                        val isSaved = "reel_${reel.id}" in (prefs?.savedKeys ?: emptyList())
+                        val isCurrent = pagerState.currentPage == pageIdx
+
+                        LaunchedEffect(isCurrent, reel.id) {
+                            if (isCurrent) vm.markReelViewed(reel)
+                        }
+
+                        ReelPlayerCard(
+                            reel = reel,
+                            currentUserId = vm.currentUserId,
+                            isPlaying = isCurrent,
+                            muted = muted,
+                            isSaved = isSaved,
+                            onToggleMute = { muted = !muted },
+                            onAuthorClick = { onOpenProfile(reel.userId) },
+                            onLike = { vm.toggleReelLike(reel) },
+                            onOpenComments = {
+                                vm.watchReelComments(reel.id)
+                                activeCommentReel = reel
+                            },
+                            onShare = { activeShareReel = reel },
+                            onSave = { vm.toggleSaveItem("reel_${reel.id}") },
+                            onUseSound = { sound ->
+                                studioPresetSound = sound
+                                showStudio = true
+                            },
+                            onDelete = { vm.deleteReel(reel.id) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Top Bar Overlay
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Reels",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Button(
+                onClick = {
+                    studioPresetSound = null
+                    showStudio = true
+                },
+                modifier = Modifier.testTag("open_reel_studio_button"),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Reel Studio")
+            }
+        }
+    }
+
+    if (showStudio) {
+        ReelStudioDialog(
+            vm = vm,
+            presetSound = studioPresetSound,
+            onDismiss = { showStudio = false }
+        )
+    }
+
+    activeCommentReel?.let { reel ->
+        val comments by vm.activeReelComments.collectAsStateWithLifecycle()
+        var text by remember { mutableStateOf("") }
+        ModalBottomSheet(onDismissRequest = { activeCommentReel = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Reel Comments", style = MaterialTheme.typography.titleMedium)
+                LazyColumn(modifier = Modifier.height(260.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(comments, key = { it.id }) { c ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp)
+                            Column {
+                                Text("@${c.authorName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(c.text, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = { Text("Add comment…") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    IconButton(onClick = {
+                        vm.addReelComment(reel, text)
+                        text = ""
+                    }) {
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send")
+                    }
+                }
+            }
+        }
+    }
+
+    activeShareReel?.let { reel ->
+        AlertDialog(
+            onDismissRequest = { activeShareReel = null },
+            title = { Text("Share Reel") },
+            text = {
+                LazyColumn(modifier = Modifier.height(220.dp)) {
+                    items(users.filter { it.userId != vm.currentUserId && it.userId !in blocked }) { u ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    vm.sendDirectMessage(
+                                        peerUid = u.userId,
+                                        text = "Shared @${reel.authorName}'s reel: ${reel.caption.take(60)}",
+                                        sharedRef = "reel:${reel.id}"
+                                    )
+                                    activeShareReel = null
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AvatarBadge(u.name, u.color, u.photoUrl, size = 32.dp)
+                            Text("@${u.name}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { activeShareReel = null }) { Text("Close") } }
+        )
+    }
+}
+
+@Composable
+private fun ReelPlayerCard(
+    reel: ReelItem,
+    currentUserId: String,
+    isPlaying: Boolean,
+    muted: Boolean,
+    isSaved: Boolean,
+    onToggleMute: () -> Unit,
+    onAuthorClick: () -> Unit,
+    onLike: () -> Unit,
+    onOpenComments: () -> Unit,
+    onShare: () -> Unit,
+    onSave: () -> Unit,
+    onUseSound: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    val liked = currentUserId in reel.likes
+    val isMine = reel.userId == currentUserId
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable(onClick = onToggleMute)
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    setVideoURI(Uri.parse(reel.videoUrl))
+                    setOnPreparedListener { mp ->
+                        mp.isLooping = true
+                        val vol = if (muted) 0f else 1f
+                        mp.setVolume(vol, vol)
+                        if (isPlaying) start()
+                    }
+                }
+            },
+            update = { vv ->
+                if (isPlaying) {
+                    if (!vv.isPlaying) vv.start()
+                } else {
+                    if (vv.isPlaying) vv.pause()
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Filter / Studio Overlay Tag
+        if (!reel.overlaySummary.isNullOrBlank()) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = reel.overlaySummary,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        // Mute badge
+        IconButton(
+            onClick = onToggleMute,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 64.dp, end = 14.dp)
+                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+        ) {
+            Icon(
+                if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = "Toggle audio",
+                tint = Color.White
+            )
+        }
+
+        // Bottom info + right actions
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .background(Color.Black.copy(alpha = 0.35f))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.clickable(onClick = onAuthorClick)
+                ) {
+                    AvatarBadge(reel.authorName, reel.authorColor, reel.authorPhoto, size = 36.dp)
+                    Text("@${reel.authorName}", color = Color.White, fontWeight = FontWeight.Bold)
+                    reel.filterName?.let {
+                        Surface(color = Color.White.copy(alpha = 0.2f), shape = RoundedCornerShape(8.dp)) {
+                            Text(
+                                it,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                if (reel.caption.isNotBlank()) {
+                    Text(reel.caption, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${reel.views.size} views", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                    reel.soundName?.let { snd ->
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.clickable { onUseSound(snd) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = FiltromAmber, modifier = Modifier.size(14.dp))
+                                Text("Use sound: $snd", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(onClick = onLike) {
+                        Icon(
+                            if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = "Like reel",
+                            tint = if (liked) FiltromRed else Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Text("${reel.likes.size}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(onClick = onOpenComments) {
+                        Icon(
+                            Icons.Outlined.ChatBubbleOutline,
+                            contentDescription = "Reel comments",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Text("${reel.commentsCount}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+                IconButton(onClick = onShare) {
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Share reel", tint = Color.White)
+                }
+                IconButton(onClick = onSave) {
+                    Icon(
+                        if (isSaved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "Save reel",
+                        tint = if (isSaved) FiltromAmber else Color.White
+                    )
+                }
+                if (isMine) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reel", tint = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ReelStudioDialog(
+    vm: FiltromViewModel,
+    presetSound: String?,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val busy by vm.busy.collectAsStateWithLifecycle()
+
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var caption by remember { mutableStateOf("") }
+    var filterName by remember { mutableStateOf("Normal") }
+    var overlayText by remember { mutableStateOf("") }
+    var soundName by remember { mutableStateOf(presetSound ?: "Midnight Glow") }
+    var speedLabel by remember { mutableStateOf("1.0x") }
+    var trimEndSec by remember { mutableFloatStateOf(30f) }
+
+    val drawPaths = remember { mutableStateListOf<List<Offset>>() }
+    var activeStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
+
+    val videoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) videoUri = uri
+    }
+
+    val captureVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CaptureVideo()
+    ) { success ->
+        if (success && pendingCaptureUri != null) {
+            videoUri = pendingCaptureUri
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val file = File.createTempFile("reel_rec_", ".mp4", context.cacheDir)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            pendingCaptureUri = uri
+            captureVideoLauncher.launch(uri)
+        } else {
+            vm.emitToast("Camera permission is needed to record video.")
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0E1222)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Reel Studio", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close studio", tint = Color.White)
+                    }
+                }
+
+                // Preview + Vector Drawing Board
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF1A2038)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (videoUri != null) {
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    setVideoURI(videoUri)
+                                    setOnPreparedListener { mp ->
+                                        mp.isLooping = true
+                                        start()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            "Record with Camera or pick a video below",
+                            color = Color.LightGray,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { start -> activeStroke = listOf(start) },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        activeStroke = activeStroke + change.position
+                                    },
+                                    onDragEnd = {
+                                        if (activeStroke.size > 1) drawPaths.add(activeStroke)
+                                        activeStroke = emptyList()
+                                    }
+                                )
+                            }
+                    ) {
+                        fun renderStroke(pts: List<Offset>) {
+                            if (pts.size < 2) return
+                            val path = Path().apply {
+                                moveTo(pts[0].x, pts[0].y)
+                                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+                            }
+                            drawPath(path, color = FiltromAmber, style = Stroke(width = 7f))
+                        }
+                        drawPaths.forEach(::renderStroke)
+                        renderStroke(activeStroke)
+                    }
+
+                    if (overlayText.isNotBlank()) {
+                        Surface(color = Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(10.dp)) {
+                            Text(
+                                overlayText,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                val file = File.createTempFile("reel_rec_", ".mp4", context.cacheDir)
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                pendingCaptureUri = uri
+                                captureVideoLauncher.launch(uri)
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("studio_record_video_button")
+                    ) {
+                        Icon(Icons.Rounded.Videocam, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Record")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        },
+                        modifier = Modifier.weight(1f).testTag("studio_pick_video_button")
+                    ) {
+                        Icon(Icons.Rounded.VideoLibrary, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Upload Video")
+                    }
+                    if (drawPaths.isNotEmpty()) {
+                        OutlinedButton(onClick = { drawPaths.clear() }) { Text("Clear Draw") }
+                    }
+                }
+
+                // Filters & Speed
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf("Normal", "Warm", "Cool", "Vintage", "Neon", "Mono").forEach { f ->
+                        FilterChip(selected = filterName == f, onClick = { filterName = f }, label = { Text(f) })
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf("0.5x", "1.0x", "1.5x", "2.0x").forEach { sp ->
+                        FilterChip(selected = speedLabel == sp, onClick = { speedLabel = sp }, label = { Text("Speed $sp") })
+                    }
+                }
+
+                Column {
+                    Text("Trim Limit: ${trimEndSec.toInt()}s", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = trimEndSec, onValueChange = { trimEndSec = it }, valueRange = 5f..60f)
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf("Midnight Glow", "Golden Hour", "City Walk", "Lo-Fi Drift", "Original Audio").forEach { snd ->
+                        FilterChip(selected = soundName == snd, onClick = { soundName = snd }, label = { Text("♪ $snd") })
+                    }
+                }
+
+                OutlinedTextField(
+                    value = overlayText,
+                    onValueChange = { overlayText = it },
+                    label = { Text("On-screen text overlay") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it },
+                    label = { Text("Reel caption (#hashtags)") },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth().testTag("reel_caption_input")
+                )
+
+                Button(
+                    onClick = {
+                        val uri = videoUri
+                        if (uri == null) {
+                            vm.emitToast("Please record or pick a video first.")
+                            return@Button
+                        }
+                        val thumb = extractVideoThumb(context, uri)
+                        val summary = listOfNotNull(
+                            overlayText.takeIf { it.isNotBlank() },
+                            if (speedLabel != "1.0x") "Speed $speedLabel" else null
+                        ).joinToString(" · ").takeIf { it.isNotBlank() }
+
+                        vm.publishReel(
+                            videoUri = uri,
+                            thumbBitmap = thumb,
+                            caption = caption,
+                            filterName = filterName,
+                            overlaySummary = summary,
+                            soundName = soundName,
+                            onDone = onDismiss
+                        )
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("publish_reel_button")
+                ) {
+                    Text(if (busy) "Uploading Reel…" else "Publish Reel")
+                }
+            }
+        }
+    }
+}
+
+private fun extractVideoThumb(context: android.content.Context, uri: Uri): Bitmap? {
+    return try {
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(context, uri)
+        val bmp = retriever.getFrameAtTime(0)
+        retriever.release()
+        bmp
+    } catch (_: Exception) {
+        null
+    }
+}

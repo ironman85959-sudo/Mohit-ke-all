@@ -1,0 +1,1010 @@
+package com.example.ui.viewmodel
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AppPreferences
+import com.example.data.local.LocalPrefsState
+import com.example.data.model.ChatThread
+import com.example.data.model.CommentItem
+import com.example.data.model.DirectMessage
+import com.example.data.model.DreamItem
+import com.example.data.model.DreamUpdate
+import com.example.data.model.FiltromUtils
+import com.example.data.model.GroupChat
+import com.example.data.model.GroupMessage
+import com.example.data.model.HighlightItem
+import com.example.data.model.NotifItem
+import com.example.data.model.PostItem
+import com.example.data.model.ReelItem
+import com.example.data.model.StoryAnswer
+import com.example.data.model.StoryItem
+import com.example.data.model.UiState
+import com.example.data.model.UserPrivatePrefs
+import com.example.data.model.UserProfile
+import com.example.data.repository.ChatRepository
+import com.example.data.repository.FeedAndContentRepository
+import com.example.data.repository.MediaUploadRepository
+import com.example.data.repository.SocialGraphRepository
+import com.example.ui.auth.CredentialAuthHelper
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+
+class FiltromViewModel(
+    val currentUserId: String,
+    private val context: Context,
+    private val socialRepo: SocialGraphRepository,
+    private val feedRepo: FeedAndContentRepository,
+    private val chatRepo: ChatRepository,
+    private val mediaRepo: MediaUploadRepository,
+    private val appPrefs: AppPreferences
+) : ViewModel() {
+
+    private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val toast = _toast.asSharedFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    val localPrefs: StateFlow<LocalPrefsState> = appPrefs.stateFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalPrefsState())
+
+    val currentUserState: StateFlow<UiState<UserProfile?>> =
+        socialRepo.observeUser(currentUserId)
+            .toUiStateFlow()
+
+    val privatePrefsState: StateFlow<UiState<UserPrivatePrefs?>> =
+        socialRepo.observePrivatePrefs(currentUserId)
+            .toUiStateFlow()
+
+    val usersState: StateFlow<UiState<List<UserProfile>>> =
+        socialRepo.observeDiscoverableUsers()
+            .toUiStateFlow()
+
+    val postsState: StateFlow<UiState<List<PostItem>>> =
+        feedRepo.observeActivePosts()
+            .toUiStateFlow()
+
+    val archivedPostsState: StateFlow<UiState<List<PostItem>>> =
+        feedRepo.observeArchivedPosts(currentUserId)
+            .toUiStateFlow()
+
+    val storiesState: StateFlow<UiState<List<StoryItem>>> =
+        combine(
+            feedRepo.observePublicStories(),
+            feedRepo.observeCloseFriendStories(currentUserId),
+            feedRepo.observeMyStories(currentUserId)
+        ) { pub, cf, mine ->
+            val now = System.currentTimeMillis()
+            (pub + cf + mine)
+                .distinctBy { it.id }
+                .filter { it.expiresAtMs == 0L || it.expiresAtMs > now }
+                .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+        }.toUiStateFlow()
+
+    val highlightsState: StateFlow<UiState<List<HighlightItem>>> =
+        feedRepo.observeHighlights()
+            .toUiStateFlow()
+
+    val reelsState: StateFlow<UiState<List<ReelItem>>> =
+        feedRepo.observeReels()
+            .toUiStateFlow()
+
+    val dreamsState: StateFlow<UiState<List<DreamItem>>> =
+        feedRepo.observeDreams()
+            .toUiStateFlow()
+
+    val chatsState: StateFlow<UiState<List<ChatThread>>> =
+        chatRepo.observeChats(currentUserId)
+            .toUiStateFlow()
+
+    val groupsState: StateFlow<UiState<List<GroupChat>>> =
+        chatRepo.observeGroups(currentUserId)
+            .toUiStateFlow()
+
+    val notifsState: StateFlow<UiState<List<NotifItem>>> =
+        socialRepo.observeNotifs(currentUserId)
+            .toUiStateFlow()
+
+    // Active subcollection streams (comments, answers, dream updates, chat messages)
+    private var subJob: Job? = null
+    private val _activePostComments = MutableStateFlow<List<CommentItem>>(emptyList())
+    val activePostComments: StateFlow<List<CommentItem>> = _activePostComments.asStateFlow()
+
+    private val _activeReelComments = MutableStateFlow<List<CommentItem>>(emptyList())
+    val activeReelComments: StateFlow<List<CommentItem>> = _activeReelComments.asStateFlow()
+
+    private val _activeStoryAnswers = MutableStateFlow<List<StoryAnswer>>(emptyList())
+    val activeStoryAnswers: StateFlow<List<StoryAnswer>> = _activeStoryAnswers.asStateFlow()
+
+    private val _activeStoryComments = MutableStateFlow<List<CommentItem>>(emptyList())
+    val activeStoryComments: StateFlow<List<CommentItem>> = _activeStoryComments.asStateFlow()
+
+    private val _activeDreamUpdates = MutableStateFlow<List<DreamUpdate>>(emptyList())
+    val activeDreamUpdates: StateFlow<List<DreamUpdate>> = _activeDreamUpdates.asStateFlow()
+
+    private var chatSubJob: Job? = null
+    private val _activeDirectMessages = MutableStateFlow<List<DirectMessage>>(emptyList())
+    val activeDirectMessages: StateFlow<List<DirectMessage>> = _activeDirectMessages.asStateFlow()
+
+    private val _activeGroupMessages = MutableStateFlow<List<GroupMessage>>(emptyList())
+    val activeGroupMessages: StateFlow<List<GroupMessage>> = _activeGroupMessages.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val firebaseUser = FirebaseAuth.getInstance().currentUser
+            socialRepo.ensureUserProfile(
+                displayNameHint = firebaseUser?.displayName ?: firebaseUser?.email?.substringBefore("@"),
+                photoUrlHint = firebaseUser?.photoUrl?.toString()
+            ).onFailure {
+                emitToast(it.message ?: "Profile setup error.")
+            }
+        }
+
+        // Sync approved follow requests from private accounts automatically
+        viewModelScope.launch {
+            combine(currentUserState, usersState) { meState, allState ->
+                val me = (meState as? UiState.Success)?.data
+                val all = (allState as? UiState.Success)?.data
+                me to all
+            }.collect { (me, all) ->
+                if (me != null && all != null) {
+                    socialRepo.syncApprovedFollowing(me, all)
+                }
+            }
+        }
+    }
+
+    private fun <T> Flow<T>.toUiStateFlow(): StateFlow<UiState<T>> =
+        this.map<T, UiState<T>> { UiState.Success(it) }
+            .catch { err ->
+                val firestoreErr = generateSequence(err) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreErr == null && err is CancellationException) throw err
+                val msg = (firestoreErr ?: err).localizedMessage ?: "Data sync failed"
+                emit(UiState.Error(msg, firestoreErr ?: err))
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    fun emitToast(message: String) {
+        _toast.tryEmit(message)
+    }
+
+    fun currentProfile(): UserProfile? = (currentUserState.value as? UiState.Success)?.data
+    fun currentPrefs(): UserPrivatePrefs? = (privatePrefsState.value as? UiState.Success)?.data
+    fun allUsers(): List<UserProfile> = (usersState.value as? UiState.Success)?.data ?: emptyList()
+
+    fun isFollowingUser(target: UserProfile): Boolean {
+        val me = currentProfile() ?: return false
+        return target.userId in me.following || me.userId in target.approved
+    }
+
+    fun isBlockedUser(targetUid: String): Boolean {
+        val blocked = currentPrefs()?.blocked ?: emptyList()
+        return targetUid in blocked
+    }
+
+    fun isMutedUser(targetUid: String): Boolean {
+        val muted = currentPrefs()?.muted ?: emptyList()
+        return targetUid in muted
+    }
+
+    private fun checkSafety(text: String): Boolean {
+        val custom = currentPrefs()?.commentFilterWords ?: emptyList()
+        if (FiltromUtils.containsAbusiveWord(text, custom)) {
+            emitToast("Content blocked by Filtrom safety filter.")
+            return false
+        }
+        return true
+    }
+
+    // --- ACTIVE DETAIL STREAMS ---
+
+    fun watchPostComments(postId: String) {
+        subJob?.cancel()
+        _activePostComments.value = emptyList()
+        subJob = viewModelScope.launch {
+            feedRepo.observePostComments(postId)
+                .catch { e -> if (e !is CancellationException) emitToast("Could not load comments.") }
+                .collect { _activePostComments.value = it }
+        }
+    }
+
+    fun watchReelComments(reelId: String) {
+        subJob?.cancel()
+        _activeReelComments.value = emptyList()
+        subJob = viewModelScope.launch {
+            feedRepo.observeReelComments(reelId)
+                .catch { e -> if (e !is CancellationException) emitToast("Could not load reel comments.") }
+                .collect { _activeReelComments.value = it }
+        }
+    }
+
+    fun watchStoryDetails(story: StoryItem) {
+        subJob?.cancel()
+        _activeStoryAnswers.value = emptyList()
+        _activeStoryComments.value = emptyList()
+        subJob = viewModelScope.launch {
+            launch {
+                feedRepo.observeStoryComments(story.id)
+                    .catch { }
+                    .collect { _activeStoryComments.value = it }
+            }
+            if (story.userId == currentUserId) {
+                launch {
+                    feedRepo.observeStoryAnswers(story.id, story.userId)
+                        .catch { }
+                        .collect { _activeStoryAnswers.value = it }
+                }
+            }
+        }
+    }
+
+    fun watchDreamUpdates(dreamId: String) {
+        subJob?.cancel()
+        _activeDreamUpdates.value = emptyList()
+        subJob = viewModelScope.launch {
+            feedRepo.observeDreamUpdates(dreamId)
+                .catch { }
+                .collect { _activeDreamUpdates.value = it }
+        }
+    }
+
+    fun watchDirectChat(chatId: String) {
+        chatSubJob?.cancel()
+        _activeDirectMessages.value = emptyList()
+        chatSubJob = viewModelScope.launch {
+            chatRepo.observeDirectMessages(chatId, currentUserId)
+                .catch { e -> if (e !is CancellationException) emitToast("Could not load messages.") }
+                .collect { _activeDirectMessages.value = it }
+        }
+    }
+
+    fun watchGroupChat(groupId: String) {
+        chatSubJob?.cancel()
+        _activeGroupMessages.value = emptyList()
+        chatSubJob = viewModelScope.launch {
+            chatRepo.observeGroupMessages(groupId, currentUserId)
+                .catch { e -> if (e !is CancellationException) emitToast("Could not load group messages.") }
+                .collect { _activeGroupMessages.value = it }
+        }
+    }
+
+    // --- PROFILE & SOCIAL ACTIONS ---
+
+    fun updateNote(text: String?) {
+        if (!text.isNullOrBlank() && !checkSafety(text)) return
+        viewModelScope.launch {
+            socialRepo.updateNote(text)
+                .onSuccess { emitToast(if (text.isNullOrBlank()) "Note cleared." else "Note posted for 24h.") }
+                .onFailure { emitToast(it.message ?: "Failed to update note.") }
+        }
+    }
+
+    fun updateProfile(name: String, bio: String, photoUri: Uri?, privateProfile: Boolean) {
+        if (!checkSafety(name) || !checkSafety(bio)) return
+        viewModelScope.launch {
+            _busy.value = true
+            val photoUrl = if (photoUri != null) {
+                mediaRepo.uploadImageUri(photoUri, localPrefs.value.dataSaver).getOrNull()
+            } else null
+            socialRepo.updateProfile(name, bio, photoUrl, privateProfile)
+                .onSuccess { emitToast("Profile updated.") }
+                .onFailure { emitToast(it.message ?: "Update failed.") }
+            _busy.value = false
+        }
+    }
+
+    fun toggleFollow(target: UserProfile) {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            socialRepo.toggleFollow(me, target)
+                .onFailure { emitToast(it.message ?: "Action failed.") }
+        }
+    }
+
+    fun acceptFollowRequest(notif: NotifItem) {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            socialRepo.acceptFollowRequest(me, notif)
+                .onSuccess { emitToast("Follow request accepted.") }
+                .onFailure { emitToast(it.message ?: "Failed.") }
+        }
+    }
+
+    fun declineFollowRequest(notif: NotifItem) {
+        viewModelScope.launch {
+            socialRepo.declineFollowRequest(notif)
+                .onSuccess { emitToast("Request declined.") }
+                .onFailure { emitToast(it.message ?: "Failed.") }
+        }
+    }
+
+    fun markAllNotifsSeen() {
+        val notifs = (notifsState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch { socialRepo.markAllNotifsSeen(notifs) }
+    }
+
+    fun togglePin(postId: String) {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            socialRepo.togglePinPost(me.pins, postId)
+                .onSuccess { emitToast(if (postId in me.pins) "Unpinned." else "Pinned to profile.") }
+                .onFailure { emitToast(it.message ?: "Limit reached.") }
+        }
+    }
+
+    fun togglePrivateList(field: String, targetUid: String) {
+        val prefs = currentPrefs() ?: return
+        val current = when (field) {
+            "blocked" -> prefs.blocked
+            "muted" -> prefs.muted
+            "restricted" -> prefs.restricted
+            "closeFriends" -> prefs.closeFriends
+            else -> emptyList()
+        }
+        val next = if (targetUid in current) current - targetUid else current + targetUid
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(mapOf(field to next))
+                .onSuccess { emitToast("Updated.") }
+                .onFailure { emitToast(it.message ?: "Update failed.") }
+        }
+    }
+
+    fun toggleSaveItem(itemKey: String, folderName: String? = null) {
+        val prefs = currentPrefs() ?: return
+        val saved = prefs.savedKeys.toMutableList()
+        val folders = prefs.folders.mapValues { it.value.toMutableList() }.toMutableMap()
+
+        if (folderName != null) {
+            if (itemKey !in saved) saved.add(itemKey)
+            val list = folders.getOrPut(folderName) { mutableListOf() }
+            if (itemKey in list) list.remove(itemKey) else list.add(itemKey)
+        } else {
+            if (itemKey in saved) {
+                saved.remove(itemKey)
+                folders.values.forEach { it.remove(itemKey) }
+            } else {
+                saved.add(itemKey)
+            }
+        }
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(mapOf("savedKeys" to saved, "folders" to folders))
+                .onSuccess { emitToast(if (itemKey in saved) "Saved." else "Removed from Saved.") }
+        }
+    }
+
+    fun createSaveFolder(name: String) {
+        val clean = name.trim().take(32)
+        if (clean.isEmpty()) return
+        val prefs = currentPrefs() ?: return
+        if (clean in prefs.folders) return
+        val next = prefs.folders.toMutableMap()
+        next[clean] = emptyList()
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(mapOf("folders" to next))
+                .onSuccess { emitToast("Folder \"$clean\" created.") }
+        }
+    }
+
+    fun addCommentFilterWord(word: String) {
+        val clean = word.trim().lowercase()
+        if (clean.isEmpty()) return
+        val prefs = currentPrefs() ?: return
+        if (clean in prefs.commentFilterWords) return
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(
+                mapOf("commentFilterWords" to (prefs.commentFilterWords + clean).take(100))
+            )
+        }
+    }
+
+    fun removeCommentFilterWord(word: String) {
+        val prefs = currentPrefs() ?: return
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(
+                mapOf("commentFilterWords" to (prefs.commentFilterWords - word))
+            )
+        }
+    }
+
+    fun updateMessagingSettings(policy: String, showOnline: Boolean, enableNotif: Boolean) {
+        viewModelScope.launch {
+            socialRepo.updatePrivatePrefs(
+                mapOf("msgPolicy" to policy, "showOnline" to showOnline, "enableNotif" to enableNotif)
+            ).onSuccess { emitToast("Settings saved.") }
+        }
+    }
+
+    fun submitReport(kind: String, targetId: String, targetUid: String, snippet: String, reason: String) {
+        viewModelScope.launch {
+            socialRepo.submitReport(kind, targetId, targetUid, snippet, reason)
+                .onSuccess { emitToast("Report submitted. Thank you.") }
+                .onFailure { emitToast(it.message ?: "Could not submit report.") }
+        }
+    }
+
+    // --- POSTS ---
+
+    fun createPost(
+        text: String,
+        imageUris: List<Uri>,
+        pollOptions: List<String>,
+        scheduledAt: Long?,
+        collabUid: String?,
+        onDone: () -> Unit
+    ) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() && imageUris.isEmpty() && pollOptions.size < 2) {
+            emitToast("Write something, add photos, or add a poll.")
+            return
+        }
+        if (text.isNotBlank() && !checkSafety(text)) return
+        if (pollOptions.any { !checkSafety(it) }) return
+
+        viewModelScope.launch {
+            _busy.value = true
+            val urls = mutableListOf<String>()
+            for (uri in imageUris.take(6)) {
+                mediaRepo.uploadImageUri(uri, localPrefs.value.dataSaver)
+                    .onSuccess { urls.add(it) }
+            }
+            feedRepo.createPost(me, text, urls, pollOptions, scheduledAt, collabUid)
+                .onSuccess { postId ->
+                    if (!collabUid.isNullOrBlank()) {
+                        socialRepo.sendNotif(collabUid, me, "collab_inv", "info")
+                    }
+                    emitToast(if (scheduledAt != null) "Post scheduled." else "Posted!")
+                    onDone()
+                }
+                .onFailure { emitToast(it.message ?: "Could not post.") }
+            _busy.value = false
+        }
+    }
+
+    fun togglePostLike(post: PostItem) {
+        val me = currentProfile() ?: return
+        val wasLiked = currentUserId in post.likes
+        viewModelScope.launch {
+            feedRepo.togglePostLike(post).onSuccess {
+                if (!wasLiked && post.userId != currentUserId) {
+                    socialRepo.sendNotif(post.userId, me, "like")
+                }
+            }
+        }
+    }
+
+    fun votePostPoll(post: PostItem, idx: Int) {
+        viewModelScope.launch { feedRepo.votePostPoll(post, idx) }
+    }
+
+    fun addPostComment(post: PostItem, text: String, replyToId: String?) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() || !checkSafety(text)) return
+        viewModelScope.launch {
+            feedRepo.addPostComment(post.id, me, text, replyToId)
+                .onSuccess {
+                    if (post.userId != currentUserId) {
+                        socialRepo.sendNotif(post.userId, me, "comment")
+                    }
+                }
+                .onFailure { emitToast(it.message ?: "Comment failed.") }
+        }
+    }
+
+    fun deletePostComment(postId: String, commentId: String) {
+        viewModelScope.launch { feedRepo.deletePostComment(postId, commentId) }
+    }
+
+    fun editPost(postId: String, newText: String) {
+        if (newText.isBlank() || !checkSafety(newText)) return
+        viewModelScope.launch {
+            feedRepo.editPost(postId, newText)
+                .onSuccess { emitToast("Post updated.") }
+                .onFailure { emitToast(it.message ?: "Edit failed.") }
+        }
+    }
+
+    fun setPostArchived(postId: String, archived: Boolean) {
+        viewModelScope.launch {
+            feedRepo.setPostArchived(postId, archived)
+                .onSuccess { emitToast(if (archived) "Post archived." else "Restored to feed.") }
+        }
+    }
+
+    fun acceptPostCollab(postId: String) {
+        viewModelScope.launch {
+            feedRepo.acceptPostCollab(postId)
+                .onSuccess { emitToast("Collaboration accepted!") }
+        }
+    }
+
+    fun deletePost(postId: String) {
+        viewModelScope.launch {
+            feedRepo.deletePost(postId)
+                .onSuccess { emitToast("Post deleted.") }
+        }
+    }
+
+    fun hidePostLocally(postId: String) {
+        viewModelScope.launch {
+            appPrefs.hidePost(postId)
+            emitToast("Post hidden.")
+        }
+    }
+
+    // --- STORIES & HIGHLIGHTS ---
+
+    fun publishStoryFromBitmap(
+        bitmap: Bitmap,
+        transition: String,
+        soundName: String?,
+        closeFriendsOnly: Boolean,
+        pollQuestion: String?,
+        pollOptionA: String?,
+        pollOptionB: String?,
+        askQuestion: String?,
+        onDone: () -> Unit
+    ) {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            _busy.value = true
+            val urlRes = mediaRepo.uploadBitmap(bitmap, localPrefs.value.dataSaver)
+            val url = urlRes.getOrNull()
+            if (url == null) {
+                emitToast("Could not prepare story image.")
+                _busy.value = false
+                return@launch
+            }
+            val cf = currentPrefs()?.closeFriends ?: emptyList()
+            feedRepo.createStory(
+                me = me,
+                imageUrl = url,
+                videoUrl = null,
+                transition = transition,
+                soundName = soundName,
+                closeFriendsOnly = closeFriendsOnly,
+                closeFriendsList = cf,
+                pollQuestion = pollQuestion,
+                pollOptionA = pollOptionA,
+                pollOptionB = pollOptionB,
+                askQuestion = askQuestion
+            ).onSuccess {
+                emitToast("Story published!")
+                onDone()
+            }.onFailure { emitToast(it.message ?: "Story failed.") }
+            _busy.value = false
+        }
+    }
+
+    fun markStoryViewed(story: StoryItem) {
+        viewModelScope.launch { feedRepo.markStoryViewed(story) }
+    }
+
+    fun toggleStoryLike(story: StoryItem) {
+        val me = currentProfile() ?: return
+        val liked = currentUserId in story.likes
+        viewModelScope.launch {
+            feedRepo.toggleStoryLike(story).onSuccess {
+                if (!liked && story.userId != currentUserId) {
+                    socialRepo.sendNotif(story.userId, me, "story_like")
+                }
+            }
+        }
+    }
+
+    fun voteStoryPoll(story: StoryItem, optionIdx: Int) {
+        viewModelScope.launch { feedRepo.voteStoryPoll(story, optionIdx) }
+    }
+
+    fun submitStoryAnswer(story: StoryItem, text: String) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() || !checkSafety(text)) return
+        viewModelScope.launch {
+            feedRepo.submitStoryAnswer(story, me, text)
+                .onSuccess { emitToast("Reply sent!") }
+        }
+    }
+
+    fun addStoryComment(storyId: String, text: String) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() || !checkSafety(text)) return
+        viewModelScope.launch {
+            feedRepo.addStoryComment(storyId, me, text)
+                .onSuccess { emitToast("Sent!") }
+        }
+    }
+
+    fun deleteStory(storyId: String) {
+        viewModelScope.launch {
+            feedRepo.deleteStory(storyId).onSuccess { emitToast("Story deleted.") }
+        }
+    }
+
+    fun saveStoryToHighlight(title: String, story: StoryItem, existing: HighlightItem?) {
+        viewModelScope.launch {
+            feedRepo.saveStoryToHighlight(title, story, existing)
+                .onSuccess { emitToast("Saved to Highlight!") }
+        }
+    }
+
+    fun deleteHighlight(id: String) {
+        viewModelScope.launch {
+            feedRepo.deleteHighlight(id).onSuccess { emitToast("Highlight deleted.") }
+        }
+    }
+
+    // --- REELS ---
+
+    fun publishReel(
+        videoUri: Uri,
+        thumbBitmap: Bitmap?,
+        caption: String,
+        filterName: String?,
+        overlaySummary: String?,
+        soundName: String?,
+        onDone: () -> Unit
+    ) {
+        val me = currentProfile() ?: return
+        if (caption.isNotBlank() && !checkSafety(caption)) return
+        viewModelScope.launch {
+            _busy.value = true
+            val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
+                emitToast(err.message ?: "Video upload failed.")
+                _busy.value = false
+                return@launch
+            }
+            val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
+            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, null)
+                .onSuccess {
+                    emitToast("Reel published!")
+                    onDone()
+                }
+                .onFailure { emitToast(it.message ?: "Reel publish failed.") }
+            _busy.value = false
+        }
+    }
+
+    fun toggleReelLike(reel: ReelItem) {
+        val me = currentProfile() ?: return
+        val wasLiked = currentUserId in reel.likes
+        viewModelScope.launch {
+            feedRepo.toggleReelLike(reel).onSuccess {
+                if (!wasLiked && reel.userId != currentUserId) {
+                    socialRepo.sendNotif(reel.userId, me, "reel_like")
+                }
+            }
+        }
+    }
+
+    fun markReelViewed(reel: ReelItem) {
+        viewModelScope.launch { feedRepo.markReelViewed(reel) }
+    }
+
+    fun addReelComment(reel: ReelItem, text: String) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() || !checkSafety(text)) return
+        viewModelScope.launch {
+            feedRepo.addReelComment(reel.id, me, text)
+                .onSuccess {
+                    if (reel.userId != currentUserId) {
+                        socialRepo.sendNotif(reel.userId, me, "reel_comment")
+                    }
+                }
+        }
+    }
+
+    fun deleteReel(reelId: String) {
+        viewModelScope.launch {
+            feedRepo.deleteReel(reelId).onSuccess { emitToast("Reel deleted.") }
+        }
+    }
+
+    // --- DREAMS ---
+
+    fun createDream(text: String, note: String?) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() || !checkSafety(text)) return
+        if (!note.isNullOrBlank() && !checkSafety(note)) return
+        viewModelScope.launch {
+            feedRepo.createDream(me, text, note)
+                .onSuccess { emitToast("Dream added!") }
+                .onFailure { emitToast(it.message ?: "Failed to add dream.") }
+        }
+    }
+
+    fun toggleDreamSupport(dream: DreamItem) {
+        val me = currentProfile() ?: return
+        val supported = currentUserId in dream.supports
+        viewModelScope.launch {
+            feedRepo.toggleDreamSupport(dream).onSuccess {
+                if (!supported && dream.userId != currentUserId) {
+                    socialRepo.sendNotif(dream.userId, me, "support")
+                }
+            }
+        }
+    }
+
+    fun toggleDreamAchieved(dream: DreamItem) {
+        viewModelScope.launch {
+            feedRepo.toggleDreamAchieved(dream)
+                .onSuccess { emitToast(if (!dream.achieved) "Dream marked achieved!" else "Reopened dream.") }
+        }
+    }
+
+    fun tickDreamStreakToday() {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            socialRepo.updateStreakIfNewDay(me)
+                .onSuccess { emitToast("Streak updated: $it days!") }
+        }
+    }
+
+    fun addDreamUpdate(dream: DreamItem, text: String, photoUri: Uri?) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() && photoUri == null) return
+        if (text.isNotBlank() && !checkSafety(text)) return
+        viewModelScope.launch {
+            _busy.value = true
+            val url = photoUri?.let { mediaRepo.uploadImageUri(it, localPrefs.value.dataSaver).getOrNull() }
+            feedRepo.addDreamUpdate(dream.id, me, text.ifBlank { "Progress update" }, url)
+                .onSuccess {
+                    socialRepo.updateStreakIfNewDay(me)
+                    emitToast("Progress update added!")
+                }
+                .onFailure { emitToast(it.message ?: "Update failed.") }
+            _busy.value = false
+        }
+    }
+
+    fun toggleDreamUpdateCheer(dreamId: String, update: DreamUpdate) {
+        viewModelScope.launch { feedRepo.toggleDreamUpdateCheer(dreamId, update) }
+    }
+
+    fun deleteDream(dreamId: String) {
+        viewModelScope.launch {
+            feedRepo.deleteDream(dreamId).onSuccess { emitToast("Dream deleted.") }
+        }
+    }
+
+    // --- CHATS & GROUPS ---
+
+    fun sendDirectMessage(
+        peerUid: String,
+        text: String,
+        photoUri: Uri? = null,
+        viewOnce: Boolean = false,
+        sharedRef: String? = null,
+        replyToAuthor: String? = null,
+        replyToText: String? = null,
+        ttlSeconds: Int = 0
+    ) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() && photoUri == null && sharedRef == null) return
+        if (text.isNotBlank() && !checkSafety(text)) return
+        viewModelScope.launch {
+            _busy.value = true
+            val photoUrl = photoUri?.let { mediaRepo.uploadImageUri(it, localPrefs.value.dataSaver).getOrNull() }
+            chatRepo.sendDirectMessage(
+                peerUid = peerUid,
+                me = me,
+                text = text,
+                imageUrl = photoUrl,
+                viewOnce = viewOnce,
+                sharedRef = sharedRef,
+                replyToAuthor = replyToAuthor,
+                replyToText = replyToText,
+                ttlSeconds = ttlSeconds
+            ).onSuccess {
+                socialRepo.sendNotif(peerUid, me, "dm")
+            }.onFailure { emitToast(it.message ?: "Failed to send.") }
+            _busy.value = false
+        }
+    }
+
+    fun sendVoiceMessage(peerUid: String, audioFile: File, durationSec: Int, ttlSeconds: Int = 0) {
+        val me = currentProfile() ?: return
+        viewModelScope.launch {
+            _busy.value = true
+            mediaRepo.uploadVideoOrAudioFile(audioFile, "audio/mp4")
+                .onSuccess { url ->
+                    chatRepo.sendDirectMessage(
+                        peerUid = peerUid,
+                        me = me,
+                        text = "",
+                        audioUrl = url,
+                        audioDurationSec = durationSec,
+                        ttlSeconds = ttlSeconds
+                    )
+                    socialRepo.sendNotif(peerUid, me, "dm")
+                }
+                .onFailure { emitToast("Voice upload failed.") }
+            audioFile.delete()
+            _busy.value = false
+        }
+    }
+
+    fun toggleDirectReaction(chatId: String, msg: DirectMessage, emoji: String) {
+        viewModelScope.launch { chatRepo.toggleDirectReaction(chatId, msg, emoji) }
+    }
+
+    fun openViewOnce(chatId: String, msgId: String) {
+        viewModelScope.launch { chatRepo.markViewOnceOpened(chatId, msgId) }
+    }
+
+    fun deleteDirectMessage(chatId: String, msgId: String) {
+        viewModelScope.launch { chatRepo.deleteDirectMessage(chatId, msgId) }
+    }
+
+    fun setDisappearingTtl(chat: ChatThread, ttlSeconds: Int) {
+        viewModelScope.launch {
+            chatRepo.setDisappearingTtl(chat, ttlSeconds)
+                .onSuccess { emitToast("Disappearing messages timer updated.") }
+        }
+    }
+
+    fun markChatRead(chat: ChatThread) {
+        viewModelScope.launch { chatRepo.markChatRead(chat) }
+    }
+
+    fun createGroup(name: String, memberUids: List<String>, onCreated: (String) -> Unit) {
+        val me = currentProfile() ?: return
+        if (name.isBlank() || !checkSafety(name)) return
+        viewModelScope.launch {
+            chatRepo.createGroup(name, me, memberUids)
+                .onSuccess { id ->
+                    emitToast("Group created!")
+                    onCreated(id)
+                }
+                .onFailure { emitToast(it.message ?: "Could not create group.") }
+        }
+    }
+
+    fun sendGroupMessage(
+        group: GroupChat,
+        text: String,
+        photoUri: Uri? = null,
+        replyToAuthor: String? = null,
+        replyToText: String? = null
+    ) {
+        val me = currentProfile() ?: return
+        if (text.isBlank() && photoUri == null) return
+        if (text.isNotBlank() && !checkSafety(text)) return
+        viewModelScope.launch {
+            _busy.value = true
+            val photoUrl = photoUri?.let { mediaRepo.uploadImageUri(it, localPrefs.value.dataSaver).getOrNull() }
+            chatRepo.sendGroupMessage(group, me, text, photoUrl, false, replyToAuthor, replyToText)
+                .onFailure { emitToast(it.message ?: "Send failed.") }
+            _busy.value = false
+        }
+    }
+
+    fun toggleGroupReaction(groupId: String, msg: GroupMessage, emoji: String) {
+        viewModelScope.launch { chatRepo.toggleGroupReaction(groupId, msg, emoji) }
+    }
+
+    fun toggleGroupCall(group: GroupChat, active: Boolean, kind: String?) {
+        viewModelScope.launch { chatRepo.updateGroupCall(group.id, active, kind) }
+    }
+
+    fun renameGroup(group: GroupChat, newName: String) {
+        if (newName.isBlank() || !checkSafety(newName)) return
+        viewModelScope.launch {
+            chatRepo.renameGroup(group.id, newName)
+                .onSuccess { emitToast("Group renamed.") }
+        }
+    }
+
+    fun toggleGroupMember(group: GroupChat, targetUid: String) {
+        val nextMembers = if (targetUid in group.members) {
+            group.members - targetUid
+        } else {
+            if (group.members.size >= 12) {
+                emitToast("Max 12 members per group.")
+                return
+            }
+            group.members + targetUid
+        }
+        val nextAdmins = group.admins.filter { it in nextMembers }
+        viewModelScope.launch {
+            chatRepo.updateGroupMembers(group.id, nextMembers, nextAdmins, "Updated group members")
+        }
+    }
+
+    fun toggleGroupAdmin(group: GroupChat, targetUid: String) {
+        val nextAdmins = if (targetUid in group.admins) group.admins - targetUid else group.admins + targetUid
+        viewModelScope.launch {
+            chatRepo.updateGroupMembers(group.id, group.members, nextAdmins, "Updated group admins")
+        }
+    }
+
+    fun deleteGroup(groupId: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            chatRepo.deleteGroup(groupId).onSuccess {
+                emitToast("Group deleted.")
+                onDone()
+            }
+        }
+    }
+
+    // --- PREFS & OFFLINE GAMES ---
+
+    fun setDarkMode(mode: String) = viewModelScope.launch { appPrefs.setDarkMode(mode) }
+    fun setDataSaver(enabled: Boolean) = viewModelScope.launch { appPrefs.setDataSaver(enabled) }
+    fun addRecentSearch(q: String) = viewModelScope.launch { appPrefs.addRecentSearch(q) }
+    fun clearRecentSearches() = viewModelScope.launch { appPrefs.clearRecentSearches() }
+    fun saveFlappyScore(s: Int) = viewModelScope.launch { appPrefs.updateFlappyBest(s) }
+    fun saveSnakeScore(s: Int) = viewModelScope.launch { appPrefs.updateSnakeBest(s) }
+    fun saveJetScore(s: Int) = viewModelScope.launch { appPrefs.updateJetBest(s) }
+    fun saveHamsterProgress(coins: Int, tapLevel: Int, autoLevel: Int) =
+        viewModelScope.launch { appPrefs.saveHamsterProgress(coins, tapLevel, autoLevel) }
+
+    fun signOut(onDone: () -> Unit) {
+        viewModelScope.launch {
+            val helper = CredentialAuthHelper(context)
+            helper.signOutSafely {
+                subJob?.cancel()
+                chatSubJob?.cancel()
+            }
+            onDone()
+        }
+    }
+
+    fun deleteAccount(onDone: () -> Unit) {
+        viewModelScope.launch {
+            _busy.value = true
+            socialRepo.deleteAccountDocuments()
+            val helper = CredentialAuthHelper(context)
+            helper.signOutSafely {
+                subJob?.cancel()
+                chatSubJob?.cancel()
+            }
+            _busy.value = false
+            onDone()
+        }
+    }
+
+    override fun onCleared() {
+        subJob?.cancel()
+        chatSubJob?.cancel()
+        super.onCleared()
+    }
+
+    class Factory(
+        private val uid: String,
+        private val context: Context
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val appCtx = context.applicationContext
+            return FiltromViewModel(
+                currentUserId = uid,
+                context = appCtx,
+                socialRepo = SocialGraphRepository(appCtx),
+                feedRepo = FeedAndContentRepository(appCtx),
+                chatRepo = ChatRepository(appCtx),
+                mediaRepo = MediaUploadRepository(appCtx),
+                appPrefs = AppPreferences(appCtx)
+            ) as T
+        }
+    }
+}

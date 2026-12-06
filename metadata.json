@@ -1,0 +1,6 @@
+{
+  "name": "Filtrom",
+  "description": "Social community app for sharing posts, stories, reels, dreams, real-time chats, and offline mini-games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

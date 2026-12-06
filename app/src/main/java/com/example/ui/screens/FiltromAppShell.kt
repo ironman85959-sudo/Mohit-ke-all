@@ -1,0 +1,411 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.AppPreferences
+import com.example.data.local.LocalPrefsState
+import com.example.data.model.StoryItem
+import com.example.data.model.UiState
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.CredentialAuthHelper
+import com.example.ui.components.FiltromWordmark
+import com.example.ui.theme.FiltromTheme
+import com.example.ui.viewmodel.FiltromViewModel
+import com.google.firebase.auth.FirebaseAuth
+
+private data class NavTabItem(
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val tag: String
+)
+
+private val NAV_TABS = listOf(
+    NavTabItem("Feed", Icons.Rounded.Home, Icons.Outlined.Home, "nav_feed"),
+    NavTabItem("Reels", Icons.Rounded.Videocam, Icons.Outlined.Videocam, "nav_reels"),
+    NavTabItem("Dreams", Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_dreams"),
+    NavTabItem("Chat", Icons.Rounded.ChatBubble, Icons.Outlined.ChatBubbleOutline, "nav_chat"),
+    NavTabItem("Explore", Icons.Rounded.Explore, Icons.Outlined.Explore, "nav_explore"),
+    NavTabItem("Profile", Icons.Rounded.Person, Icons.Outlined.PersonOutline, "nav_profile")
+)
+
+@Composable
+fun FiltromRootApp() {
+    val context = LocalContext.current
+    val auth = remember { FirebaseAuth.getInstance() }
+    val appPrefs = remember(context) { AppPreferences(context.applicationContext) }
+    val localPrefs by appPrefs.stateFlow.collectAsStateWithLifecycle(initialValue = LocalPrefsState())
+
+    var currentUid by remember { mutableStateOf(auth.currentUser?.uid) }
+    var silentAttempted by remember { mutableStateOf(false) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUid = firebaseAuth.currentUser?.uid
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (auth.currentUser == null && !silentAttempted) {
+            silentAttempted = true
+            CredentialAuthHelper(context).attemptSilentSignIn()
+        }
+    }
+
+    FiltromTheme(darkThemeMode = localPrefs.darkMode) {
+        val uid = currentUid
+        if (uid == null) {
+            AuthScreen(
+                onSignedIn = { currentUid = auth.currentUser?.uid }
+            )
+        } else {
+            key(uid) {
+                val vm: FiltromViewModel = viewModel(
+                    key = uid,
+                    factory = FiltromViewModel.Factory(uid, context)
+                )
+                FiltromMainScaffold(
+                    vm = vm,
+                    onSignedOut = { currentUid = auth.currentUser?.uid }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FiltromMainScaffold(
+    vm: FiltromViewModel,
+    onSignedOut: () -> Unit
+) {
+    val notifsState by vm.notifsState.collectAsStateWithLifecycle()
+    val chatsState by vm.chatsState.collectAsStateWithLifecycle()
+
+    val unseenNotifs = (notifsState as? UiState.Success)?.data?.count { !it.seen } ?: 0
+    val unreadChats = (chatsState as? UiState.Success)?.data?.count { ch ->
+        val myRead = (ch.readState[vm.currentUserId] as? Number)?.toLong() ?: 0L
+        val upd = ch.updatedAt?.toDate()?.time ?: 0L
+        ch.lastSenderId != vm.currentUserId && upd > myRead
+    } ?: 0
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.toast.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var otherProfileUid by remember { mutableStateOf<String?>(null) }
+    var showNotifs by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showGames by remember { mutableStateOf(false) }
+    var exploreQuery by remember { mutableStateOf("") }
+    var chatInitialPeerUid by remember { mutableStateOf<String?>(null) }
+
+    var showStoryEditor by remember { mutableStateOf(false) }
+    var viewerStories by remember { mutableStateOf<List<StoryItem>?>(null) }
+
+    fun clearOverlays() {
+        otherProfileUid = null
+        showNotifs = false
+        showSettings = false
+        showGames = false
+    }
+
+    if (showNotifs) {
+        BackHandler { showNotifs = false }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (selectedTab != 1 && !showSettings && !showGames && otherProfileUid == null) {
+                    TopAppBar(
+                        title = { FiltromWordmark() },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    clearOverlays()
+                                    showNotifs = true
+                                },
+                                modifier = Modifier.testTag("top_notifs_button")
+                            ) {
+                                BadgedBox(
+                                    badge = {
+                                        if (unseenNotifs > 0) {
+                                            Badge { Text("$unseenNotifs") }
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.Notifications, contentDescription = "Notifications")
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    clearOverlays()
+                                    showSettings = true
+                                },
+                                modifier = Modifier.testTag("top_settings_button")
+                            ) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                            }
+                        }
+                    )
+                }
+            },
+            bottomBar = {
+                if (!useRail && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
+                    NavigationBar(windowInsets = WindowInsets.navigationBars) {
+                        NAV_TABS.forEachIndexed { idx, tab ->
+                            val selected = selectedTab == idx
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    clearOverlays()
+                                    selectedTab = idx
+                                },
+                                icon = {
+                                    val iconVec = if (selected) tab.selectedIcon else tab.unselectedIcon
+                                    if (idx == 3 && unreadChats > 0) {
+                                        BadgedBox(badge = { Badge { Text("$unreadChats") } }) {
+                                            Icon(iconVec, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(iconVec, contentDescription = tab.label)
+                                    }
+                                },
+                                label = { Text(tab.label, maxLines = 1) },
+                                modifier = Modifier.testTag(tab.tag)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
+                    NavigationRail {
+                        NAV_TABS.forEachIndexed { idx, tab ->
+                            val selected = selectedTab == idx
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    clearOverlays()
+                                    selectedTab = idx
+                                },
+                                icon = {
+                                    Icon(
+                                        if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label) },
+                                modifier = Modifier.testTag(tab.tag)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val contentModifier = if (selectedTab == 1 && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.fillMaxSize().widthIn(max = 720.dp)
+                    }
+
+                    when {
+                        showGames -> OfflineGamesScreen(
+                            vm = vm,
+                            onBack = { showGames = false },
+                            modifier = contentModifier
+                        )
+                        showSettings -> SettingsScreen(
+                            vm = vm,
+                            onBack = { showSettings = false },
+                            onOpenGames = {
+                                showSettings = false
+                                showGames = true
+                            },
+                            onSignedOut = onSignedOut,
+                            modifier = contentModifier
+                        )
+                        showNotifs -> NotificationsScreen(
+                            vm = vm,
+                            onOpenProfile = { uid ->
+                                showNotifs = false
+                                if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                            },
+                            modifier = contentModifier
+                        )
+                        otherProfileUid != null -> ProfileScreen(
+                            vm = vm,
+                            targetUserId = otherProfileUid!!,
+                            isOtherUserView = true,
+                            onBack = { otherProfileUid = null },
+                            onMessageUser = { peerUid ->
+                                otherProfileUid = null
+                                chatInitialPeerUid = peerUid
+                                selectedTab = 3
+                            },
+                            onOpenGames = {
+                                otherProfileUid = null
+                                showGames = true
+                            },
+                            onOpenReels = {
+                                otherProfileUid = null
+                                selectedTab = 1
+                            },
+                            modifier = contentModifier
+                        )
+                        else -> when (selectedTab) {
+                            0 -> HomeFeedScreen(
+                                vm = vm,
+                                onOpenProfile = { uid ->
+                                    if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                                },
+                                onOpenHashtag = { tag ->
+                                    exploreQuery = tag
+                                    selectedTab = 4
+                                },
+                                onOpenStoryEditor = { showStoryEditor = true },
+                                onOpenStoryViewer = { list -> viewerStories = list },
+                                modifier = contentModifier
+                            )
+                            1 -> ReelsScreen(
+                                vm = vm,
+                                onOpenProfile = { uid ->
+                                    if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                                },
+                                modifier = contentModifier
+                            )
+                            2 -> DreamsScreen(
+                                vm = vm,
+                                onOpenProfile = { uid ->
+                                    if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                                },
+                                modifier = contentModifier
+                            )
+                            3 -> ChatScreen(
+                                vm = vm,
+                                initialPeerUid = chatInitialPeerUid,
+                                onClearInitialPeer = { chatInitialPeerUid = null },
+                                onOpenProfile = { uid ->
+                                    if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                                },
+                                modifier = contentModifier
+                            )
+                            4 -> ExploreScreen(
+                                vm = vm,
+                                initialQuery = exploreQuery,
+                                onOpenProfile = { uid ->
+                                    if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+                                },
+                                onOpenReels = { selectedTab = 1 },
+                                modifier = contentModifier
+                            )
+                            5 -> ProfileScreen(
+                                vm = vm,
+                                targetUserId = vm.currentUserId,
+                                isOtherUserView = false,
+                                onBack = {},
+                                onMessageUser = {},
+                                onOpenGames = { showGames = true },
+                                onOpenReels = { selectedTab = 1 },
+                                modifier = contentModifier
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showStoryEditor) {
+        StoryEditorDialog(vm = vm, onDismiss = { showStoryEditor = false })
+    }
+
+    viewerStories?.let { stories ->
+        StoryViewerDialog(
+            vm = vm,
+            stories = stories,
+            onDismiss = { viewerStories = null },
+            onOpenProfile = { uid ->
+                if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
+            }
+        )
+    }
+}

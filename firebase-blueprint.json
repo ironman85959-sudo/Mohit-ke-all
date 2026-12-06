@@ -1,0 +1,391 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public Filtrom user profile and social graph state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "color": { "type": "string" },
+        "privateProfile": { "type": "boolean" },
+        "discoverable": { "type": "boolean" },
+        "following": { "type": "array" },
+        "requested": { "type": "array" },
+        "approved": { "type": "array" },
+        "pins": { "type": "array" },
+        "noteText": { "type": "string" },
+        "noteExpiresAt": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "streakDay": { "type": "integer" },
+        "lastSeen": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "color", "privateProfile", "discoverable", "following", "requested", "approved", "pins", "streak", "streakDay", "createdAt", "updatedAt"]
+    },
+    "UserPrivatePrefs": {
+      "title": "UserPrivatePrefs",
+      "description": "Owner-only privacy, saved collections, blocklists, and messaging preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blocked": { "type": "array" },
+        "muted": { "type": "array" },
+        "restricted": { "type": "array" },
+        "closeFriends": { "type": "array" },
+        "savedKeys": { "type": "array" },
+        "folders": { "type": "object" },
+        "commentFilterWords": { "type": "array" },
+        "msgPolicy": { "type": "string", "enum": ["all", "fol", "none"] },
+        "showOnline": { "type": "boolean" },
+        "enableNotif": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "blocked", "muted", "restricted", "closeFriends", "savedKeys", "folders", "commentFilterWords", "msgPolicy", "showOnline", "enableNotif", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Feed post with optional images, poll, scheduling, or collaborator",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorColor": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUrls": { "type": "array" },
+        "pollOptions": { "type": "array" },
+        "pollVotes": { "type": "object" },
+        "likes": { "type": "array" },
+        "commentsCount": { "type": "integer" },
+        "collabUid": { "type": "string" },
+        "collabAccepted": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "scheduledAt": { "type": "integer" },
+        "edited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "authorName", "authorColor", "text", "imageUrls", "pollOptions", "pollVotes", "likes", "commentsCount", "archived", "edited", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment or nested reply on a post, reel, or story",
+      "type": "object",
+      "properties": {
+        "parentDocId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorColor": { "type": "string" },
+        "text": { "type": "string" },
+        "replyToId": { "type": "string" },
+        "likes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["parentDocId", "userId", "authorName", "authorColor", "text", "likes", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour disappearing photo or video story with optional stickers and music",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorColor": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "transition": { "type": "string" },
+        "soundName": { "type": "string" },
+        "closeFriendsOnly": { "type": "boolean" },
+        "allowedViewers": { "type": "array" },
+        "pollQuestion": { "type": "string" },
+        "pollOptionA": { "type": "string" },
+        "pollOptionB": { "type": "string" },
+        "pollVotes": { "type": "object" },
+        "askQuestion": { "type": "string" },
+        "views": { "type": "array" },
+        "likes": { "type": "array" },
+        "expiresAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "authorName", "authorColor", "closeFriendsOnly", "allowedViewers", "pollVotes", "views", "likes", "expiresAtMs", "createdAt", "updatedAt"]
+    },
+    "StoryAnswer": {
+      "title": "StoryAnswer",
+      "description": "Answer submitted to a story question box",
+      "type": "object",
+      "properties": {
+        "storyId": { "type": "string" },
+        "storyOwnerId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["storyId", "storyOwnerId", "userId", "authorName", "text", "createdAt"]
+    },
+    "Highlight": {
+      "title": "Highlight",
+      "description": "Saved story highlight collection on a user profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "title", "visible", "items", "createdAt", "updatedAt"]
+    },
+    "Reel": {
+      "title": "Reel",
+      "description": "Short-form vertical reel with sound, filter, and engagement metrics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorColor": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "thumbUrl": { "type": "string" },
+        "caption": { "type": "string" },
+        "filterName": { "type": "string" },
+        "overlaySummary": { "type": "string" },
+        "soundName": { "type": "string" },
+        "soundUrl": { "type": "string" },
+        "published": { "type": "boolean" },
+        "likes": { "type": "array" },
+        "views": { "type": "array" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "authorName", "authorColor", "videoUrl", "caption", "published", "likes", "views", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "Dream": {
+      "title": "Dream",
+      "description": "User dream or goal with streak progress and community support",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorColor": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "note": { "type": "string" },
+        "updatesCount": { "type": "integer" },
+        "supports": { "type": "array" },
+        "achieved": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "authorName", "authorColor", "text", "updatesCount", "supports", "achieved", "published", "createdAt", "updatedAt"]
+    },
+    "DreamUpdate": {
+      "title": "DreamUpdate",
+      "description": "Timeline update entry on a dream",
+      "type": "object",
+      "properties": {
+        "dreamId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "cheers": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["dreamId", "userId", "authorName", "text", "cheers", "createdAt", "updatedAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "1-on-1 direct message thread",
+      "type": "object",
+      "properties": {
+        "members": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "ttlSeconds": { "type": "integer" },
+        "readState": { "type": "object" },
+        "typingState": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["members", "lastMessage", "lastSenderId", "ttlSeconds", "readState", "typingState", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Message inside a 1-on-1 chat",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "audioDurationSec": { "type": "integer" },
+        "viewOnce": { "type": "boolean" },
+        "viewOnceOpened": { "type": "boolean" },
+        "sharedRef": { "type": "string" },
+        "replyToAuthor": { "type": "string" },
+        "replyToText": { "type": "string" },
+        "reactions": { "type": "object" },
+        "expiresAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["chatId", "memberUids", "senderId", "senderName", "text", "viewOnce", "viewOnceOpened", "reactions", "createdAt"]
+    },
+    "GroupChat": {
+      "title": "GroupChat",
+      "description": "Group conversation with up to 12 members",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "admins": { "type": "array" },
+        "members": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "callActive": { "type": "boolean" },
+        "callKind": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "ownerId", "admins", "members", "lastMessage", "lastSenderId", "callActive", "createdAt", "updatedAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside a group chat",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "systemMessage": { "type": "boolean" },
+        "replyToAuthor": { "type": "string" },
+        "replyToText": { "type": "string" },
+        "reactions": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["groupId", "memberUids", "senderId", "senderName", "text", "systemMessage", "reactions", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Social notification or follow request",
+      "type": "object",
+      "properties": {
+        "toUserId": { "type": "string" },
+        "fromUserId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromColor": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined", "info"] },
+        "seen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["toUserId", "fromUserId", "fromName", "fromColor", "type", "status", "seen", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User moderation report",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "kind": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "snippet": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["reporterId", "kind", "targetId", "targetUserId", "snippet", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public Filtrom user profiles"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivatePrefs" },
+      "description": "Owner-only privacy and preference records"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Feed posts and polls"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments on posts"
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "24h expiring stories"
+    },
+    "/stories/{storyId}/answers/{answerId}": {
+      "schema": { "$ref": "#/entities/StoryAnswer" },
+      "description": "Answers to story question boxes"
+    },
+    "/stories/{storyId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Replies on stories"
+    },
+    "/highlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/Highlight" },
+      "description": "User profile story highlights"
+    },
+    "/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/Reel" },
+      "description": "Short-form video reels"
+    },
+    "/reels/{reelId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments on reels"
+    },
+    "/dreams/{dreamId}": {
+      "schema": { "$ref": "#/entities/Dream" },
+      "description": "User dreams and goals"
+    },
+    "/dreams/{dreamId}/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/DreamUpdate" },
+      "description": "Progress updates for a dream"
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "1-on-1 direct message threads"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct messages"
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/GroupChat" },
+      "description": "Group conversations"
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Messages inside a group"
+    },
+    "/notifs/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications and follow requests"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Moderation reports"
+    }
+  }
+}

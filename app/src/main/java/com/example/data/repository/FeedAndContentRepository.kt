@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import com.google.firebase.Timestamp
 import android.content.Context
@@ -48,15 +49,23 @@ class FeedAndContentRepository(
         combine(
             db.collection("posts")
                 .orderBy("time", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(150)
+                .limit(500)
+                .snapshots(),
+            // Purane Android posts me "time" nahi tha, unme sirf "createdAt" hai
+            db.collection("posts")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(500)
                 .snapshots(),
             db.collection("users").snapshots()
-        ) { postsSnap, usersSnap ->
+        ) { webSnap, androidSnap, usersSnap ->
             val users = usersSnap.documents.associate { it.id to it.data.orEmpty() }
-            postsSnap.documents.mapNotNull { doc ->
-                val data = doc.data ?: return@mapNotNull null
-                webPostToItem(doc.id, data, users)
-            }
+            (webSnap.documents + androidSnap.documents)
+                .distinctBy { it.id }
+                .mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    webPostToItem(doc.id, data, users)
+                }
+                .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
         }
 
     @Suppress("UNCHECKED_CAST")
@@ -65,11 +74,11 @@ class FeedAndContentRepository(
         d: Map<String, Any>,
         users: Map<String, Map<String, Any>>
     ): PostItem? {
-        val uid = d["uid"] as? String ?: return null
+        val uid = (d["uid"] as? String) ?: (d["userId"] as? String) ?: return null
         val u = users[uid].orEmpty()
-        val imgs = (d["imgs"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+        val imgs = ((d["imgs"] ?: d["imageUrls"]) as? List<*>)?.filterIsInstance<String>().orEmpty()
         val one = (d["img"] as? String)?.takeIf { it.isNotBlank() }
-        val sched = (d["sched"] as? Number)?.toLong()
+        val sched = ((d["sched"] ?: d["scheduledAt"]) as? Number)?.toLong()
         if (sched != null && sched > System.currentTimeMillis()) return null
         return PostItem(
             id = id,
@@ -79,14 +88,14 @@ class FeedAndContentRepository(
             authorPhoto = u["photo"] as? String,
             text = d["text"] as? String ?: "",
             imageUrls = if (imgs.isNotEmpty()) imgs else listOfNotNull(one),
-            pollOptions = (d["poll"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
-            pollVotes = (d["votes"] as? Map<String, Any>).orEmpty(),
+            pollOptions = ((d["poll"] ?: d["pollOptions"]) as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            pollVotes = ((d["votes"] ?: d["pollVotes"]) as? Map<String, Any>).orEmpty(),
             likes = (d["likes"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
-            commentsCount = (d["comments"] as? List<*>)?.size ?: 0,
-            collabUid = d["collab"] as? String,
-            collabAccepted = d["cok"] as? Boolean ?: false,
+            commentsCount = (d["comments"] as? List<*>)?.size ?: (d["commentsCount"] as? Number)?.toInt() ?: 0,
+            collabUid = (d["collab"] ?: d["collabUid"]) as? String,
+            collabAccepted = (d["cok"] ?: d["collabAccepted"]) as? Boolean ?: false,
             scheduledAt = sched,
-            createdAt = d["time"] as? Timestamp
+            createdAt = (d["time"] ?: d["createdAt"]) as? Timestamp
         )
     }
 
@@ -122,6 +131,18 @@ class FeedAndContentRepository(
         val uid = requireUid()
         val id = randomId("pst")
         val payload = hashMapOf<String, Any?>(
+            // web schema (feed/profile/order inhi par chalte hain)
+            "uid" to uid,
+            "img" to imageUrls.firstOrNull(),
+            "imgs" to imageUrls.take(6).takeIf { it.size > 1 },
+            "poll" to pollOptions.take(4).takeIf { it.isNotEmpty() },
+            "votes" to emptyMap<String, Any>(),
+            "comments" to emptyList<Any>(),
+            "collab" to collabUid?.takeIf { it.isNotBlank() },
+            "cok" to false,
+            "sched" to scheduledAt,
+            "time" to FieldValue.serverTimestamp(),
+            // Android schema
             "userId" to uid,
             "authorName" to me.name.ifBlank { "user" }.take(40),
             "authorColor" to me.color.ifBlank { "#3B4CCA" },
@@ -446,15 +467,71 @@ class FeedAndContentRepository(
 
     // --- REELS ---
 
+    // Ek query ko rules deny kare to baaki queries chalti rahein
+    private fun safeDocs(q: com.google.firebase.firestore.Query):
+        Flow<List<com.google.firebase.firestore.DocumentSnapshot>> =
+        q.snapshots()
+            .map { it.documents }
+            .catch { emit(emptyList()) }
+
     fun observeReels(): Flow<List<ReelItem>> =
-        db.collection("reels")
-            .whereEqualTo("published", true)
-            .snapshots()
-            .map { snap ->
-                snap.documents.mapNotNull { doc ->
-                    doc.toObject(ReelItem::class.java, ServerTimestampBehavior.ESTIMATE)
-                }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
-            }
+        combine(
+            safeDocs(
+                db.collection("reels")
+                    .orderBy("time", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(500)
+            ),
+            safeDocs(
+                db.collection("reels")
+                    .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .limit(500)
+            ),
+            // Purani strict rules ke liye: sirf published reels
+            safeDocs(db.collection("reels").whereEqualTo("published", true).limit(500)),
+            db.collection("users").snapshots()
+        ) { webDocs, androidDocs, publishedDocs, usersSnap ->
+            val users = usersSnap.documents.associate { it.id to it.data.orEmpty() }
+            (webDocs + androidDocs + publishedDocs)
+                .distinctBy { it.id }
+                .mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    webReelToItem(doc.id, data, users)
+                }
+                .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+        }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun webReelToItem(
+        id: String,
+        d: Map<String, Any>,
+        users: Map<String, Map<String, Any>>
+    ): ReelItem? {
+        if (d["published"] == false) return null
+        val uid = (d["uid"] as? String) ?: (d["userId"] as? String) ?: return null
+        val video = ((d["video"] ?: d["videoUrl"]) as? String)?.takeIf { it.isNotBlank() } ?: return null
+        val u = users[uid].orEmpty()
+        val snd = d["sound"] as? Map<String, Any>
+        return ReelItem(
+            id = id,
+            userId = uid,
+            authorName = u["name"] as? String ?: (d["authorName"] as? String) ?: "user",
+            authorColor = u["color"] as? String ?: (d["authorColor"] as? String) ?: "#3B4CCA",
+            authorPhoto = u["photo"] as? String ?: d["authorPhoto"] as? String,
+            videoUrl = video,
+            thumbUrl = (d["thumb"] ?: d["thumbUrl"]) as? String,
+            caption = d["caption"] as? String ?: "",
+            filterName = d["filterName"] as? String,
+            overlaySummary = d["overlaySummary"] as? String,
+            soundName = (snd?.get("name") as? String) ?: d["soundName"] as? String,
+            soundUrl = (snd?.get("url") as? String) ?: d["soundUrl"] as? String,
+            published = true,
+            likes = (d["likes"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            views = (d["views"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            commentsCount = (d["comments"] as? List<*>)?.size ?: (d["commentsCount"] as? Number)?.toInt() ?: 0,
+            createdAt = (d["time"] ?: d["createdAt"]) as? Timestamp,
+            updatedAt = d["updatedAt"] as? Timestamp
+        )
+    }
 
     fun observeReelComments(reelId: String): Flow<List<CommentItem>> =
         db.collection("reels").document(reelId).collection("comments")
@@ -479,6 +556,16 @@ class FeedAndContentRepository(
         val uid = requireUid()
         val id = randomId("rl")
         val payload = hashMapOf<String, Any?>(
+            // web schema
+            "uid" to uid,
+            "video" to videoUrl.take(2048),
+            "thumb" to thumbUrl?.takeIf { it.length <= 300000 },
+            "time" to FieldValue.serverTimestamp(),
+            "comments" to emptyList<Any>(),
+            "sound" to soundName?.let { n ->
+                hashMapOf<String, Any?>("name" to n.take(80), "url" to (soundUrl?.take(2048) ?: ""))
+            },
+            // Android schema
             "userId" to uid,
             "authorName" to me.name.ifBlank { "user" }.take(40),
             "authorColor" to me.color.ifBlank { "#3B4CCA" },

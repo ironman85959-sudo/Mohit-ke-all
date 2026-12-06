@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "959893717312-esl41c1qeiq986kl3b5ck4afvq9hg94k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.filtrom.vrmkqp",
+            "certificate_hash": "94219e5e6bda8cb6263c804d462dd868b47f5b29"
+          }
+        },
+        {
           "client_id": "959893717312-i6a8ret55c03ss9jkqgm0biuemqhq99k.apps.googleusercontent.com",
           "client_type": 3
         }

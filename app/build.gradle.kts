@@ -126,6 +126,9 @@ dependencies {
   implementation("androidx.media3:media3-effect:1.8.0")
   implementation("androidx.media3:media3-common:1.8.0")
   implementation("com.google.guava:guava:33.4.8-android")
+  // Batch E: WebRTC calls / live + FCM
+  implementation("io.getstream:stream-webrtc-android:1.3.8")
+  implementation("com.google.firebase:firebase-messaging")
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -865,7 +865,7 @@ fun ReelStudioDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
-                    listOf("Normal", "Warm", "Cool", "Vintage", "Neon", "Mono").forEach { f ->
+                    listOf("Normal", "Warm", "Cool", "Vintage", "Vivid", "Neon", "Mono").forEach { f ->
                         FilterChip(selected = filterName == f, onClick = { filterName = f }, label = { Text(f) })
                     }
                 }
@@ -891,6 +891,10 @@ fun ReelStudioDialog(
                     onSeek = { t -> videoViewRef?.seekTo((t * 1000).toInt()) },
                     onAddWatermark = {
                         watermarkPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onTemplate = { t ->
+                        editState.applyTemplate(t)
+                        filterName = t.filter
                     },
                     toast = { vm.emitToast(it) }
                 )
@@ -1064,7 +1068,8 @@ fun ReelStudioDialog(
                             val res = exporter.export(
                                 ReelExporter.Request(
                                     uri, segs, layersForExport, drawing, filterName,
-                                    editState.transition, editState.reverse
+                                    editState.transition, editState.reverse,
+                                    editState.adjust, editState.chroma
                                 )
                             ) { exportPct = it }
                             exporting = false

@@ -40,7 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.data.video.ChromaSettings
+import com.example.data.video.EditAdjust
+import com.example.data.video.EditEvent
 import com.example.data.video.EditFreeze
+import com.example.data.video.EditTemplate
+import com.example.data.video.EditTemplates
+import com.example.data.video.GreenKey
 import com.example.data.video.EditLayer
 import com.example.data.video.EditPart
 import com.example.data.video.LayerKind
@@ -65,6 +71,11 @@ class ReelEditState {
     var freezeDur by mutableFloatStateOf(2f)
     var reverse by mutableStateOf(false)
     var transition by mutableStateOf("None")
+    var adjust by mutableStateOf(EditAdjust())
+    var chroma by mutableStateOf(ChromaSettings())
+    /** Template ke effects (Shake, Glitch...). Render D3c me aayega, abhi sirf yaad rakhte hain. */
+    val events = mutableStateListOf<EditEvent>()
+    var templateName by mutableStateOf("")
     private var nextId = 1L
 
     fun reset(duration: Float) {
@@ -80,6 +91,19 @@ class ReelEditState {
         freezes.clear()
         reverse = false
         transition = "None"
+        adjust = EditAdjust()
+        chroma = ChromaSettings()
+        events.clear()
+        templateName = ""
+    }
+
+    /** Template: transition + adjust + effects set karta hai. Filter ka naam studio khud set karta hai. */
+    fun applyTemplate(t: EditTemplate) {
+        transition = t.transition
+        adjust = t.adjust
+        events.clear()
+        events.addAll(EditTemplates.buildEvents(t, outputLength()))
+        templateName = if (t.label.contains("Reset")) "" else t.label
     }
 
     fun effectiveParts(): List<EditPart> = ReelEditMath.effectiveParts(parts, trimStart, trimEnd)
@@ -110,7 +134,9 @@ class ReelEditState {
                 layers.isNotEmpty() ||
                 freezes.isNotEmpty() ||
                 reverse ||
-                transition != "None"
+                transition != "None" ||
+                !adjust.isDefault ||
+                chroma.enabled
             )
 
     /** Playhead par part ko do tukdo me todta hai. Error message ya null. */
@@ -160,11 +186,15 @@ class ReelEditState {
     }
 
     fun addImageLayer(bmp: Bitmap) {
+        val key = runCatching { GreenKey.process(bmp) }.getOrNull()
         layers.add(
             EditLayer(
                 id = nextId++,
                 kind = LayerKind.IMAGE,
                 bitmap = bmp,
+                keyed = key?.keyed,
+                keyOn = key?.auto == true,
+                keyAuto = key?.auto == true,
                 size = 0.22f,
                 x = 0.82f,
                 y = 0.1f,
@@ -192,6 +222,7 @@ fun ReelEditorPanel(
     state: ReelEditState,
     onSeek: (Float) -> Unit,
     onAddWatermark: () -> Unit,
+    onTemplate: (EditTemplate) -> Unit,
     toast: (String) -> Unit
 ) {
     val dur = state.durationSec
@@ -365,6 +396,91 @@ fun ReelEditorPanel(
             }
         }
 
+        // Templates
+        Text("Templates (ek tap me filter + transition + adjust)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            EditTemplates.ALL.forEach { t ->
+                FilterChip(
+                    selected = state.templateName == t.label,
+                    onClick = { onTemplate(t) },
+                    label = { Text(t.label) }
+                )
+            }
+        }
+        if (state.events.isNotEmpty()) {
+            Text(
+                "Is template ke ${state.events.size} effects (Shake, Glitch...) save hain, export me Effects batch (D3c) ke baad judenge.",
+                color = Color.LightGray,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+
+        // Adjust
+        Text("Adjust", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        val ad = state.adjust
+        LabeledSlider("Bright", ad.b, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(b = v) }
+        LabeledSlider("Contrast", ad.c, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(c = v) }
+        LabeledSlider("Saturate", ad.s, 0f..2.5f) { v -> state.adjust = state.adjust.copy(s = v) }
+        LabeledSlider("Hue", ad.h, -180f..180f) { v -> state.adjust = state.adjust.copy(h = v) }
+        LabeledSlider("Blur", ad.bl, 0f..8f) { v -> state.adjust = state.adjust.copy(bl = v) }
+        LabeledSlider("Zoom", ad.z, 1f..3f) { v -> state.adjust = state.adjust.copy(z = v) }
+        LabeledSlider("Pan X", ad.px, -1f..1f) { v -> state.adjust = state.adjust.copy(px = v) }
+        LabeledSlider("Pan Y", ad.py, -1f..1f) { v -> state.adjust = state.adjust.copy(py = v) }
+        LabeledSlider("Rotate", ad.rot, -180f..180f) { v -> state.adjust = state.adjust.copy(rot = v) }
+        LabeledSlider("Opacity", ad.op, 0f..1f) { v -> state.adjust = state.adjust.copy(op = v) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mirror (flip)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.width(8.dp))
+            Switch(checked = ad.mir, onCheckedChange = { v -> state.adjust = state.adjust.copy(mir = v) })
+            Box(Modifier.width(12.dp))
+            TextButton(onClick = { state.adjust = EditAdjust() }) { Text("Reset adjust") }
+        }
+        Text(
+            "Adjust ka asar sirf export ke baad dikhega (preview me nahi).",
+            color = Color.LightGray,
+            style = MaterialTheme.typography.labelSmall
+        )
+
+        // Video green screen
+        Text("Video green screen", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        val ck = state.chroma
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Remove screen", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.width(8.dp))
+            Switch(checked = ck.enabled, onCheckedChange = { v -> state.chroma = ck.copy(enabled = v) })
+        }
+        if (ck.enabled) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                FilterChip(selected = !ck.blue, onClick = { state.chroma = ck.copy(blue = false) }, label = { Text("Green") })
+                FilterChip(selected = ck.blue, onClick = { state.chroma = ck.copy(blue = true) }, label = { Text("Blue") })
+            }
+            LabeledSlider("Strength", ck.similarity, 0.05f..0.5f) { v -> state.chroma = state.chroma.copy(similarity = v) }
+            LabeledSlider("Soft edge", ck.smooth, 0.01f..0.3f) { v -> state.chroma = state.chroma.copy(smooth = v) }
+            Text("Hata hua hissa is rang se bharega", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TEXT_COLORS.forEach { c ->
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(c))
+                            .border(
+                                width = if (ck.bg == c) 3.dp else 1.dp,
+                                color = if (ck.bg == c) FiltromAmber else Color.Gray,
+                                shape = CircleShape
+                            )
+                            .clickable { state.chroma = state.chroma.copy(bg = c) }
+                    )
+                }
+            }
+        }
+
         // Layers
         Text("Layers (text / watermark)", color = Color.White, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -436,6 +552,26 @@ fun ReelEditorPanel(
                     Switch(
                         checked = layer.stroke,
                         onCheckedChange = { v -> state.updateLayer(li) { it.copy(stroke = v) } }
+                    )
+                }
+            }
+
+            if (layer.kind == LayerKind.IMAGE) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Remove green screen${if (layer.keyAuto) " (detected)" else ""}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Box(Modifier.width(8.dp))
+                    Switch(
+                        checked = layer.keyOn,
+                        onCheckedChange = { v ->
+                            state.updateLayer(li) { l ->
+                                val k = l.keyed ?: l.bitmap?.let { b -> runCatching { GreenKey.process(b).keyed }.getOrNull() }
+                                l.copy(keyOn = v, keyed = k)
+                            }
+                        }
                     )
                 }
             }

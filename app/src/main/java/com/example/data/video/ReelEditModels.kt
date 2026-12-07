@@ -16,6 +16,15 @@ data class EditPart(
     val deleted: Boolean = false
 )
 
+/** Freeze frame: source time t par video d seconds ke liye ruk jati hai. */
+data class EditFreeze(val t: Float, val d: Float = 2f)
+
+/** Export ke liye final timeline ka ek tukda. */
+sealed class Segment {
+    data class Clip(val a: Float, val b: Float, val rate: Float) : Segment()
+    data class Freeze(val t: Float, val d: Float) : Segment()
+}
+
 enum class LayerKind { TEXT, IMAGE }
 
 /**
@@ -52,21 +61,66 @@ object ReelEditMath {
             if (b - a < 0.05f) null else p.copy(a = a, b = b)
         }
 
-    fun outputLength(parts: List<EditPart>, trimStart: Float, trimEnd: Float): Float {
-        var total = 0.0
+    /** Parts + freezes se export timeline (deleted aur trim se bahar ke hisse nikal ke). */
+    fun buildSegments(
+        parts: List<EditPart>,
+        trimStart: Float,
+        trimEnd: Float,
+        freezes: List<EditFreeze>
+    ): List<Segment> {
+        val out = mutableListOf<Segment>()
+        val fs = freezes.sortedBy { it.t }
         for (p in effectiveParts(parts, trimStart, trimEnd)) {
-            if (!p.deleted) total += ((p.b - p.a) / p.rate).toDouble()
+            if (p.deleted) continue
+            var cursor = p.a
+            for (f in fs) {
+                if (f.t < p.a || f.t >= p.b) continue
+                if (f.t - cursor > 0.1f) {
+                    out.add(Segment.Clip(cursor, f.t, p.rate))
+                    cursor = f.t
+                }
+                out.add(Segment.Freeze(f.t, f.d))
+            }
+            if (p.b - cursor > 0.1f) out.add(Segment.Clip(cursor, p.b, p.rate))
+        }
+        return out
+    }
+
+    fun segmentsLength(segs: List<Segment>): Float {
+        var total = 0.0
+        for (sg in segs) {
+            total += when (sg) {
+                is Segment.Clip -> ((sg.b - sg.a) / sg.rate).toDouble()
+                is Segment.Freeze -> sg.d.toDouble()
+            }
         }
         return total.toFloat()
     }
 
+    fun outputLength(
+        parts: List<EditPart>,
+        trimStart: Float,
+        trimEnd: Float,
+        freezes: List<EditFreeze> = emptyList()
+    ): Float = segmentsLength(buildSegments(parts, trimStart, trimEnd, freezes))
+
     /** Source time ko output (reel) time me badalta hai. Deleted/trimmed hisse par null. */
-    fun toOutputTime(parts: List<EditPart>, trimStart: Float, trimEnd: Float, srcT: Float): Float? {
+    fun toOutputTime(
+        parts: List<EditPart>,
+        trimStart: Float,
+        trimEnd: Float,
+        srcT: Float,
+        freezes: List<EditFreeze> = emptyList()
+    ): Float? {
         var acc = 0f
-        for (p in effectiveParts(parts, trimStart, trimEnd)) {
-            if (p.deleted) continue
-            if (srcT >= p.a && srcT < p.b) return acc + (srcT - p.a) / p.rate
-            acc += (p.b - p.a) / p.rate
+        for (sg in buildSegments(parts, trimStart, trimEnd, freezes)) {
+            when (sg) {
+                is Segment.Clip -> {
+                    if (srcT >= sg.a && srcT < sg.b) return acc + (srcT - sg.a) / sg.rate
+                    acc += (sg.b - sg.a) / sg.rate
+                }
+                is Segment.Freeze -> acc += sg.d
+            }
         }
         return null
     }

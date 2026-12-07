@@ -2,6 +2,7 @@ package com.example.data.video
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -24,6 +25,7 @@ import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -31,29 +33,33 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Asli video edit (Media3 Transformer): trim/split/delete, per-part speed, filter,
- * text + watermark + drawing overlay. Output 9:16 (web jaisa crop-to-fill) H.264/AAC mp4.
+ * Asli video edit (Media3 Transformer): trim/split/delete, per-part speed, freeze frame, filter,
+ * reverse, transition, text + watermark + drawing overlay. Output 9:16 (web jaisa crop-to-fill)
+ * H.264/AAC mp4. Reverse me 2 pass lagte hain (pehle forward edit, phir ulta).
  */
 @OptIn(UnstableApi::class)
 class ReelExporter(private val context: Context) {
 
     data class Request(
         val sourceUri: Uri,
-        /** Sirf rakhe jane wale parts (deleted nikal chuke, trim apply ho chuka). */
-        val parts: List<EditPart>,
+        val segments: List<Segment>,
         val layers: List<EditLayer>,
         val drawing: Bitmap?,
-        val filterName: String
+        val filterName: String,
+        val transition: String = "None",
+        val reverse: Boolean = false
     )
 
     companion object {
@@ -62,10 +68,26 @@ class ReelExporter(private val context: Context) {
     }
 
     suspend fun export(req: Request, onProgress: (Int) -> Unit): Result<File> {
-        val out = File(context.cacheDir, "reel_export_${System.currentTimeMillis()}.mp4")
+        val stamp = System.currentTimeMillis()
+        val out = File(context.cacheDir, "reel_export_$stamp.mp4")
+        val temps = mutableListOf<File>()
         return try {
-            val composition = withContext(Dispatchers.Default) { buildComposition(req) }
-            withContext(Dispatchers.Main) { runTransformer(composition, out, onProgress) }
+            val total = ReelEditMath.segmentsLength(req.segments)
+            if (!req.reverse) {
+                val comp = withContext(Dispatchers.Default) { buildForward(req, true, total, temps) }
+                runTransformer(comp, out, false, onProgress)
+            } else {
+                val fwd = File(context.cacheDir, "reel_fwd_$stamp.mp4")
+                temps.add(fwd)
+                val comp1 = withContext(Dispatchers.Default) { buildForward(req, false, total, temps) }
+                runTransformer(comp1, fwd, true) { onProgress(it / 2) }
+                val rev = withContext(Dispatchers.Default) { buildReverse(req, fwd, total) }
+                try {
+                    runTransformer(rev.composition, out, false) { onProgress(50 + it / 2) }
+                } finally {
+                    rev.cleanup()
+                }
+            }
             Result.success(out)
         } catch (e: CancellationException) {
             out.delete()
@@ -73,15 +95,35 @@ class ReelExporter(private val context: Context) {
         } catch (e: Throwable) {
             out.delete()
             Result.failure(e)
+        } finally {
+            temps.forEach { it.delete() }
         }
     }
 
-    private suspend fun runTransformer(composition: Composition, out: File, onProgress: (Int) -> Unit) {
+    private suspend fun runTransformer(
+        composition: Composition,
+        out: File,
+        allIntra: Boolean,
+        onProgress: (Int) -> Unit
+    ) = withContext(Dispatchers.Main) {
         val handler = Handler(Looper.getMainLooper())
         suspendCancellableCoroutine<Unit> { cont ->
-            val transformer = Transformer.Builder(context)
+            val builder = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            if (allIntra) {
+                // Reverse ke liye har frame keyframe: seek tez hota hai
+                val settings = VideoEncoderSettings.Builder()
+                    .setiFrameIntervalSeconds(0f)
+                    .setBitrate(8_000_000)
+                    .build()
+                builder.setEncoderFactory(
+                    DefaultEncoderFactory.Builder(context)
+                        .setRequestedVideoEncoderSettings(settings)
+                        .build()
+                )
+            }
+            val transformer = builder
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (cont.isActive) cont.resume(Unit)
@@ -112,25 +154,73 @@ class ReelExporter(private val context: Context) {
         }
     }
 
-    private fun buildComposition(req: Request): Composition {
-        require(req.parts.isNotEmpty()) { "Koi part bacha nahi, export nahi ho sakta." }
+    private fun clipItem(src: Uri, c: Segment.Clip): EditedMediaItem {
+        val clip = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs((c.a * 1000f).toLong())
+            .setEndPositionMs((c.b * 1000f).toLong())
+            .build()
+        val mediaItem = MediaItem.Builder()
+            .setUri(src)
+            .setClippingConfiguration(clip)
+            .build()
+        val audio = mutableListOf<AudioProcessor>()
+        val video = mutableListOf<Effect>()
+        if (c.rate != 1f) {
+            audio.add(SpeedChangingAudioProcessor(constantSpeed(c.rate)))
+            video.add(SpeedChangeEffect(c.rate))
+        }
+        return EditedMediaItem.Builder(mediaItem).setEffects(Effects(audio, video)).build()
+    }
 
-        val items = req.parts.map { p ->
-            val clip = MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs((p.a * 1000f).toLong())
-                .setEndPositionMs((p.b * 1000f).toLong())
-                .build()
-            val mediaItem = MediaItem.Builder()
-                .setUri(req.sourceUri)
-                .setClippingConfiguration(clip)
-                .build()
-            val audio = mutableListOf<AudioProcessor>()
-            val video = mutableListOf<Effect>()
-            if (p.rate != 1f) {
-                audio.add(SpeedChangingAudioProcessor(constantSpeed(p.rate)))
-                video.add(SpeedChangeEffect(p.rate))
+    /** Source video ka ek frame nikal kar image item banata hai (d seconds tak ruka rehta hai). */
+    private fun freezeItem(src: Uri, f: Segment.Freeze, temps: MutableList<File>): EditedMediaItem {
+        val retriever = MediaMetadataRetriever()
+        var grabbed: Bitmap? = null
+        try {
+            retriever.setDataSource(context, src)
+            grabbed = retriever.getFrameAtTime(
+                (f.t * 1_000_000f).toLong(),
+                MediaMetadataRetriever.OPTION_CLOSEST
+            )
+        } finally {
+            runCatching { retriever.release() }
+        }
+        val frame = grabbed ?: throw IllegalStateException("Freeze frame nikal nahi payi.")
+        val file = File(context.cacheDir, "reel_freeze_${System.nanoTime()}.jpg")
+        temps.add(file)
+        FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        val mi = MediaItem.fromUri(Uri.fromFile(file))
+        return EditedMediaItem.Builder(mi)
+            .setDurationUs((f.d * 1_000_000f).toLong())
+            .setFrameRate(30)
+            .build()
+    }
+
+    /** Transition + text/watermark/drawing overlays. Final pass me sabse aakhir me lagte hain. */
+    private fun finalEffects(req: Request, total: Float): List<Effect> {
+        val fx = mutableListOf<Effect>()
+        if (req.transition != "None") fx.add(TransitionEffect(req.transition, total))
+        val overlays = mutableListOf<TextureOverlay>()
+        for (layer in req.layers) {
+            overlays.add(TimedFrameOverlay(LayerRenderer.render(layer, OUT_W, OUT_H), layer.start, layer.end))
+        }
+        req.drawing?.let { overlays.add(TimedFrameOverlay(it, 0f, Float.MAX_VALUE)) }
+        if (overlays.isNotEmpty()) fx.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+        return fx
+    }
+
+    private fun buildForward(
+        req: Request,
+        withFinalFx: Boolean,
+        total: Float,
+        temps: MutableList<File>
+    ): Composition {
+        require(req.segments.isNotEmpty()) { "Koi part bacha nahi, export nahi ho sakta." }
+        val items = req.segments.map { seg ->
+            when (seg) {
+                is Segment.Clip -> clipItem(req.sourceUri, seg)
+                is Segment.Freeze -> freezeItem(req.sourceUri, seg, temps)
             }
-            EditedMediaItem.Builder(mediaItem).setEffects(Effects(audio, video)).build()
         }
         val sequence = EditedMediaItemSequence.Builder(*items.toTypedArray()).build()
 
@@ -141,17 +231,28 @@ class ReelExporter(private val context: Context) {
             )
         )
         videoFx.addAll(filterEffects(req.filterName))
-
-        val overlays = mutableListOf<TextureOverlay>()
-        for (layer in req.layers) {
-            overlays.add(TimedFrameOverlay(LayerRenderer.render(layer, OUT_W, OUT_H), layer.start, layer.end))
-        }
-        req.drawing?.let { overlays.add(TimedFrameOverlay(it, 0f, Float.MAX_VALUE)) }
-        if (overlays.isNotEmpty()) videoFx.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+        if (withFinalFx) videoFx.addAll(finalEffects(req, total))
 
         return Composition.Builder(sequence)
             .setEffects(Effects(emptyList<AudioProcessor>(), videoFx))
             .build()
+    }
+
+    private class Built(val composition: Composition, val cleanup: () -> Unit)
+
+    /** Pass 2: forward file ko ulta karo (video frames overlay se, audio ReverseAudioProcessor se). */
+    private fun buildReverse(req: Request, forward: File, total: Float): Built {
+        val base = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(forward))).build()
+        val sequence = EditedMediaItemSequence.Builder(base).build()
+        val overlay = ReverseFrameOverlay(forward, total, OUT_W, OUT_H)
+        val videoFx = mutableListOf<Effect>()
+        videoFx.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
+        videoFx.addAll(finalEffects(req, total))
+        val audioFx = listOf<AudioProcessor>(ReverseAudioProcessor())
+        val comp = Composition.Builder(sequence)
+            .setEffects(Effects(audioFx, videoFx))
+            .build()
+        return Built(comp) { overlay.release() }
     }
 
     private fun constantSpeed(rate: Float) = object : SpeedProvider {

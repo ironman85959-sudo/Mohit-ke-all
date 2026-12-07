@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,6 +102,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.PathEffect
+import com.example.data.video.Keyframes
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -781,8 +785,14 @@ fun ReelStudioDialog(
                                 val isSel = layer.id != -1L && editState.layers.getOrNull(editState.selectedLayer)?.id == layer.id
                                 val visible = outTime?.let { t -> t >= layer.start && t < layer.end } ?: false
                                 if (isSel || visible) {
-                                    val bmp = remember(layer, previewSize) {
-                                        LayerRenderer.render(layer, previewSize.width, previewSize.height)
+                                    val live = visible && LayerRenderer.isAnimated(layer)
+                                    val qt = if (live) ((outTime ?: 0f) * 15f).toInt() else 0
+                                    val bmp = remember(layer, previewSize, live, qt) {
+                                        if (live) {
+                                            LayerRenderer.renderAt(layer, previewSize.width, previewSize.height, qt / 15f)
+                                        } else {
+                                            LayerRenderer.render(layer, previewSize.width, previewSize.height)
+                                        }
                                     }
                                     Image(
                                         bitmap = bmp.asImageBitmap(),
@@ -797,18 +807,40 @@ fun ReelStudioDialog(
                         Canvas(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pointerInput(Unit) {
-                                    detectDragGestures(
-                                        onDragStart = { start -> activeStroke = listOf(start) },
-                                        onDrag = { change, _ ->
-                                            change.consume()
-                                            activeStroke = activeStroke + change.position
-                                        },
-                                        onDragEnd = {
-                                            if (activeStroke.size > 1) drawPaths.add(activeStroke)
-                                            activeStroke = emptyList()
+                                .pointerInput(editState.selectedLayer, editState.moveVideo) {
+                                    val layerMode = editState.layers.getOrNull(editState.selectedLayer) != null
+                                    if (layerMode) {
+                                        // Layer chuni hai: drag = move, pinch = size, do ungli = rotate
+                                        detectTransformGestures { _, pan, zoom, rot ->
+                                            videoViewRef?.pause()
+                                            editState.gestureLayer(
+                                                pan.x / size.width.coerceAtLeast(1),
+                                                pan.y / size.height.coerceAtLeast(1),
+                                                zoom, rot
+                                            )
                                         }
-                                    )
+                                    } else if (editState.moveVideo) {
+                                        detectTransformGestures { _, pan, zoom, rot ->
+                                            videoViewRef?.pause()
+                                            editState.gestureVideo(
+                                                pan.x / size.width.coerceAtLeast(1),
+                                                pan.y / size.height.coerceAtLeast(1),
+                                                zoom, rot
+                                            )
+                                        }
+                                    } else {
+                                        detectDragGestures(
+                                            onDragStart = { start -> activeStroke = listOf(start) },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                activeStroke = activeStroke + change.position
+                                            },
+                                            onDragEnd = {
+                                                if (activeStroke.size > 1) drawPaths.add(activeStroke)
+                                                activeStroke = emptyList()
+                                            }
+                                        )
+                                    }
                                 }
                         ) {
                             fun renderStroke(pts: List<Offset>) {
@@ -821,6 +853,28 @@ fun ReelStudioDialog(
                             }
                             drawPaths.forEach(::renderStroke)
                             renderStroke(activeStroke)
+
+                            // Video zoom/pan/rotate guide: export me frame ka jo hissa dikhega uska dabba
+                            val va = Keyframes.interpV(editState.vkf.toList(), outTime ?: 0f, editState.adjust)
+                            if (editState.moveVideo || editState.vkf.isNotEmpty() ||
+                                va.z != 1f || va.px != 0f || va.py != 0f || va.rot != 0f
+                            ) {
+                                val ctr = Offset(size.width / 2f, size.height / 2f)
+                                val zz = va.z.coerceAtLeast(1f)
+                                withTransform({
+                                    scale(1f / zz, 1f / zz, ctr)
+                                    rotate(-va.rot, ctr)
+                                    translate(-va.px * 0.5f * size.width, -va.py * 0.5f * size.height)
+                                }) {
+                                    drawRect(
+                                        color = Color(0xFFF5A524),
+                                        style = Stroke(
+                                            width = 3f * zz,
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f * zz, 12f * zz))
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -895,6 +949,9 @@ fun ReelStudioDialog(
                     onTemplate = { t ->
                         editState.applyTemplate(t)
                         filterName = t.filter
+                    },
+                    onTogglePlay = {
+                        videoViewRef?.let { vv -> if (vv.isPlaying) vv.pause() else vv.start() }
                     },
                     toast = { vm.emitToast(it) }
                 )
@@ -1069,7 +1126,7 @@ fun ReelStudioDialog(
                                 ReelExporter.Request(
                                     uri, segs, layersForExport, drawing, filterName,
                                     editState.transition, editState.reverse,
-                                    editState.adjust, editState.chroma
+                                    editState.adjust, editState.chroma, editState.vkf.toList()
                                 )
                             ) { exportPct = it }
                             exporting = false

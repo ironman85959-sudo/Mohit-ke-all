@@ -46,7 +46,15 @@ import com.example.data.video.EditEvent
 import com.example.data.video.EditFreeze
 import com.example.data.video.EditTemplate
 import com.example.data.video.EditTemplates
+import com.example.data.video.Ease
 import com.example.data.video.GreenKey
+import com.example.data.video.Keyframes
+import com.example.data.video.LKey
+import com.example.data.video.LayerAnim
+import com.example.data.video.CssFilter
+import com.example.data.video.VKey
+import com.example.data.video.toSourceTime
+import kotlin.math.abs
 import com.example.data.video.EditLayer
 import com.example.data.video.EditPart
 import com.example.data.video.LayerKind
@@ -76,6 +84,11 @@ class ReelEditState {
     /** Template ke effects (Shake, Glitch...). Render D3c me aayega, abhi sirf yaad rakhte hain. */
     val events = mutableStateListOf<EditEvent>()
     var templateName by mutableStateOf("")
+    // D3b: keyframes (time = output/reel time)
+    val vkf = mutableStateListOf<VKey>()
+    var selVKey by mutableIntStateOf(0)
+    var selLKey by mutableIntStateOf(0)
+    var moveVideo by mutableStateOf(false)
     private var nextId = 1L
 
     fun reset(duration: Float) {
@@ -95,6 +108,116 @@ class ReelEditState {
         chroma = ChromaSettings()
         events.clear()
         templateName = ""
+        vkf.clear()
+        selVKey = 0
+        selLKey = 0
+        moveVideo = false
+    }
+
+    /** Playhead (source time) ko reel time me. Deleted/trim se bahar ho to null. */
+    fun currentOutTime(): Float? =
+        ReelEditMath.toOutputTime(parts.toList(), trimStart, trimEnd, playhead, freezes.toList())
+
+    // ---- video keyframes ----
+    fun vSel(): Int = if (vkf.isEmpty()) -1 else selVKey.coerceIn(0, vkf.lastIndex)
+
+    private fun putVKey(k: VKey) {
+        val list = Keyframes.setV(vkf.toList(), k)
+        vkf.clear()
+        vkf.addAll(list)
+        selVKey = list.indexOfFirst { abs(it.t - k.t) < 0.05f }.coerceAtLeast(0)
+    }
+
+    fun addVKey(): String? {
+        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        val cur = Keyframes.interpV(vkf.toList(), t, adjust)
+        putVKey(VKey(t, cur.z, cur.px, cur.py, cur.rot, cur.op))
+        return null
+    }
+
+    fun updateVKey(i: Int, change: (VKey) -> VKey) {
+        val k = vkf.getOrNull(i) ?: return
+        vkf[i] = change(k)
+    }
+
+    /** Slider se: key chuni hui ho to key badalti hai, warna adjust. */
+    fun setGeo(z: Float? = null, px: Float? = null, py: Float? = null, rot: Float? = null, op: Float? = null) {
+        val i = vSel()
+        if (i >= 0) {
+            val k = vkf[i]
+            vkf[i] = k.copy(z = z ?: k.z, px = px ?: k.px, py = py ?: k.py, rot = rot ?: k.rot, op = op ?: k.op)
+        } else {
+            val a = adjust
+            adjust = a.copy(z = z ?: a.z, px = px ?: a.px, py = py ?: a.py, rot = rot ?: a.rot, op = op ?: a.op)
+        }
+    }
+
+    /** Preview par video drag/pinch/rotate. dx, dy = frame ka fraction. */
+    fun gestureVideo(dx: Float, dy: Float, zoom: Float, rotDeg: Float) {
+        val t = currentOutTime()
+        val cur = if (vkf.isEmpty() || t == null) adjust else Keyframes.interpV(vkf.toList(), t, adjust)
+        val z = (cur.z * zoom).coerceIn(1f, 3f)
+        val px = (cur.px + dx * 2f).coerceIn(-1f, 1f)
+        val py = (cur.py + dy * 2f).coerceIn(-1f, 1f)
+        val r = (cur.rot + rotDeg).coerceIn(-180f, 180f)
+        if (vkf.isEmpty()) {
+            adjust = adjust.copy(z = z, px = px, py = py, rot = r)
+        } else if (t != null) {
+            putVKey(VKey(t, z, px, py, r, cur.op))
+        }
+    }
+
+    // ---- layer keyframes ----
+    fun lSel(l: EditLayer): Int = if (l.kf.isEmpty()) -1 else selLKey.coerceIn(0, l.kf.lastIndex)
+
+    private fun putLKey(i: Int, k: LKey) {
+        val l = layers.getOrNull(i) ?: return
+        val list = Keyframes.setL(l.kf, k)
+        layers[i] = l.copy(kf = list)
+        selLKey = list.indexOfFirst { abs(it.t - k.t) < 0.05f }.coerceAtLeast(0)
+    }
+
+    fun addLKey(i: Int): String? {
+        val l = layers.getOrNull(i) ?: return null
+        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        putLKey(i, Keyframes.interpL(l.kf, t, l))
+        return null
+    }
+
+    fun setLayerGeo(i: Int, x: Float? = null, y: Float? = null, s: Float? = null, r: Float? = null, op: Float? = null) {
+        val l = layers.getOrNull(i) ?: return
+        val si = lSel(l)
+        if (si >= 0) {
+            val k = l.kf[si]
+            val nk = k.copy(x = x ?: k.x, y = y ?: k.y, s = s ?: k.s, r = r ?: k.r, op = op ?: k.op)
+            layers[i] = l.copy(kf = l.kf.toMutableList().also { it[si] = nk })
+        } else {
+            layers[i] = l.copy(
+                x = x ?: l.x, y = y ?: l.y, size = s ?: l.size, rot = r ?: l.rot, opacity = op ?: l.opacity
+            )
+        }
+    }
+
+    /** Preview par layer drag/pinch/rotate. Keyframes hon to playhead par key ban/badal jati hai (web ovTouch). */
+    fun gestureLayer(dx: Float, dy: Float, zoom: Float, rotDeg: Float) {
+        val i = selectedLayer
+        val l = layers.getOrNull(i) ?: return
+        if (l.kf.isEmpty()) {
+            layers[i] = l.copy(
+                x = (l.x + dx).coerceIn(0f, 1f), y = (l.y + dy).coerceIn(0f, 1f),
+                size = (l.size * zoom).coerceIn(0.05f, 1.5f), rot = l.rot + rotDeg
+            )
+            return
+        }
+        val t = currentOutTime() ?: return
+        val c = Keyframes.interpL(l.kf, t, l)
+        putLKey(
+            i,
+            LKey(
+                t, (c.x + dx).coerceIn(0f, 1f), (c.y + dy).coerceIn(0f, 1f),
+                (c.s * zoom).coerceIn(0.05f, 1.5f), c.r + rotDeg, c.op
+            )
+        )
     }
 
     /** Template: transition + adjust + effects set karta hai. Filter ka naam studio khud set karta hai. */
@@ -136,7 +259,8 @@ class ReelEditState {
                 reverse ||
                 transition != "None" ||
                 !adjust.isDefault ||
-                chroma.enabled
+                chroma.enabled ||
+                vkf.isNotEmpty()
             )
 
     /** Playhead par part ko do tukdo me todta hai. Error message ya null. */
@@ -223,6 +347,7 @@ fun ReelEditorPanel(
     onSeek: (Float) -> Unit,
     onAddWatermark: () -> Unit,
     onTemplate: (EditTemplate) -> Unit,
+    onTogglePlay: () -> Unit,
     toast: (String) -> Unit
 ) {
     val dur = state.durationSec
@@ -245,7 +370,11 @@ fun ReelEditorPanel(
         )
 
         // Playhead
-        Text("Playhead ${"%.1f".format(state.playhead)}s", color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Playhead ${"%.1f".format(state.playhead)}s", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.width(12.dp))
+            OutlinedButton(onClick = onTogglePlay) { Text("⏯ Play/Pause") }
+        }
         Slider(
             value = state.playhead.coerceIn(0f, dur),
             onValueChange = {
@@ -426,11 +555,19 @@ fun ReelEditorPanel(
         LabeledSlider("Saturate", ad.s, 0f..2.5f) { v -> state.adjust = state.adjust.copy(s = v) }
         LabeledSlider("Hue", ad.h, -180f..180f) { v -> state.adjust = state.adjust.copy(h = v) }
         LabeledSlider("Blur", ad.bl, 0f..8f) { v -> state.adjust = state.adjust.copy(bl = v) }
-        LabeledSlider("Zoom", ad.z, 1f..3f) { v -> state.adjust = state.adjust.copy(z = v) }
-        LabeledSlider("Pan X", ad.px, -1f..1f) { v -> state.adjust = state.adjust.copy(px = v) }
-        LabeledSlider("Pan Y", ad.py, -1f..1f) { v -> state.adjust = state.adjust.copy(py = v) }
-        LabeledSlider("Rotate", ad.rot, -180f..180f) { v -> state.adjust = state.adjust.copy(rot = v) }
-        LabeledSlider("Opacity", ad.op, 0f..1f) { v -> state.adjust = state.adjust.copy(op = v) }
+        val vk = state.vkf.getOrNull(state.vSel())
+        if (vk != null) {
+            Text(
+                "Zoom / Pan / Rotate / Opacity ab keyframe ◆ ${"%.1f".format(vk.t)}s ko badal rahe hain.",
+                color = FiltromAmber,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        LabeledSlider("Zoom", vk?.z ?: ad.z, 1f..3f) { v -> state.setGeo(z = v) }
+        LabeledSlider("Pan X", vk?.px ?: ad.px, -1f..1f) { v -> state.setGeo(px = v) }
+        LabeledSlider("Pan Y", vk?.py ?: ad.py, -1f..1f) { v -> state.setGeo(py = v) }
+        LabeledSlider("Rotate", vk?.rot ?: ad.rot, -180f..180f) { v -> state.setGeo(rot = v) }
+        LabeledSlider("Opacity", vk?.op ?: ad.op, 0f..1f) { v -> state.setGeo(op = v) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Mirror (flip)", color = Color.White, style = MaterialTheme.typography.labelSmall)
             Box(Modifier.width(8.dp))
@@ -440,6 +577,67 @@ fun ReelEditorPanel(
         }
         Text(
             "Adjust ka asar sirf export ke baad dikhega (preview me nahi).",
+            color = Color.LightGray,
+            style = MaterialTheme.typography.labelSmall
+        )
+
+        // Video keyframes
+        Text("Video keyframes (zoom / pan / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            OutlinedButton(onClick = { state.addVKey()?.let(toast) }) { Text("◆ Add at playhead") }
+            if (state.vkf.isNotEmpty()) {
+                OutlinedButton(onClick = { state.vkf.clear() }) { Text("✕ Clear") }
+            }
+            FilterChip(
+                selected = state.moveVideo,
+                onClick = { state.moveVideo = !state.moveVideo; if (state.moveVideo) state.selectedLayer = -1 },
+                label = { Text("🖐 Video drag/pinch") }
+            )
+        }
+        if (state.vkf.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                state.vkf.forEachIndexed { i, k ->
+                    FilterChip(
+                        selected = i == state.vSel(),
+                        onClick = {
+                            state.selVKey = i
+                            ReelEditMath.toSourceTime(state.segments(), k.t)?.let { src ->
+                                state.playhead = src
+                                onSeek(src)
+                            }
+                        },
+                        label = { Text("◆ ${"%.1f".format(k.t)}s") }
+                    )
+                }
+            }
+            val si = state.vSel()
+            val sk = state.vkf.getOrNull(si)
+            if (sk != null) {
+                Text("Is key ke baad ka easing", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    Ease.NAMES.forEach { e ->
+                        FilterChip(
+                            selected = sk.ease == e,
+                            onClick = { state.updateVKey(si) { it.copy(ease = e) } },
+                            label = { Text(e) }
+                        )
+                    }
+                }
+                TextButton(onClick = { state.vkf.removeAt(si) }) { Text("🗑 Ye keyframe hatao") }
+            }
+        }
+        Text(
+            "Preview me video ka zoom/pan sirf amber guide-frame se dikhta hai; asli asar export me aata hai.",
             color = Color.LightGray,
             style = MaterialTheme.typography.labelSmall
         )
@@ -495,7 +693,10 @@ fun ReelEditorPanel(
                 state.layers.forEachIndexed { i, l ->
                     FilterChip(
                         selected = i == state.selectedLayer,
-                        onClick = { state.selectedLayer = i },
+                        onClick = {
+                            state.selectedLayer = if (i == state.selectedLayer) -1 else i
+                            if (state.selectedLayer >= 0) state.moveVideo = false
+                        },
                         label = {
                             Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "🖼 Logo ${i + 1}")
                         }
@@ -587,11 +788,150 @@ fun ReelEditorPanel(
                 onValueChange = { r -> state.updateLayer(li) { it.copy(start = r.start, end = r.endInclusive) } },
                 valueRange = 0f..hi
             )
-            LabeledSlider("X", layer.x, 0f..1f) { v -> state.updateLayer(li) { it.copy(x = v) } }
-            LabeledSlider("Y", layer.y, 0f..1f) { v -> state.updateLayer(li) { it.copy(y = v) } }
-            LabeledSlider("Size", layer.size, 0.1f..1f) { v -> state.updateLayer(li) { it.copy(size = v) } }
-            LabeledSlider("Rotate", layer.rot, -180f..180f) { v -> state.updateLayer(li) { it.copy(rot = v) } }
-            LabeledSlider("Opacity", layer.opacity, 0.1f..1f) { v -> state.updateLayer(li) { it.copy(opacity = v) } }
+            // ---- D3b: animation, blend, mask, filter, keyframes ----
+            Text("✨ Animation · In", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                LayerAnim.AIN.forEach { n ->
+                    FilterChip(
+                        selected = layer.animIn == n,
+                        onClick = { state.updateLayer(li) { it.copy(animIn = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            Text("Out", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                LayerAnim.AIN.forEach { n ->
+                    FilterChip(
+                        selected = layer.animOut == n,
+                        onClick = { state.updateLayer(li) { it.copy(animOut = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            LabeledSlider("In/Out len", layer.animDur, 0.2f..1.5f) { v -> state.updateLayer(li) { it.copy(animDur = v) } }
+            Text("Loop", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                LayerAnim.LOOPS.forEach { n ->
+                    FilterChip(
+                        selected = layer.loop == n,
+                        onClick = { state.updateLayer(li) { it.copy(loop = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            Text("Blend (sirf export me dikhta hai)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                LayerAnim.BLEND.forEach { n ->
+                    FilterChip(
+                        selected = layer.blend == n,
+                        onClick = { state.updateLayer(li) { it.copy(blend = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            Text("Mask", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                LayerAnim.MASKS.forEach { n ->
+                    FilterChip(
+                        selected = layer.mask == n,
+                        onClick = { state.updateLayer(li) { it.copy(mask = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            Text("Layer filter", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                CssFilter.NAMES.forEach { n ->
+                    FilterChip(
+                        selected = layer.filter == n,
+                        onClick = { state.updateLayer(li) { it.copy(filter = n) } },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            Text("Layer keyframes (position / size / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                OutlinedButton(onClick = { state.addLKey(li)?.let(toast) }) { Text("◆ Add at playhead") }
+                if (layer.kf.isNotEmpty()) {
+                    OutlinedButton(onClick = { state.updateLayer(li) { it.copy(kf = emptyList()) } }) { Text("✕ Clear") }
+                }
+            }
+            if (layer.kf.isNotEmpty()) {
+                val lsi = state.lSel(layer)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    layer.kf.forEachIndexed { i, k ->
+                        FilterChip(
+                            selected = i == lsi,
+                            onClick = {
+                                state.selLKey = i
+                                ReelEditMath.toSourceTime(state.segments(), k.t)?.let { src ->
+                                    state.playhead = src
+                                    onSeek(src)
+                                }
+                            },
+                            label = { Text("◆ ${"%.1f".format(k.t)}s") }
+                        )
+                    }
+                }
+                val lk = layer.kf.getOrNull(lsi)
+                if (lk != null) {
+                    Text(
+                        "X/Y/Size/Rotate/Opacity sliders aur preview drag ab key ◆ ${"%.1f".format(lk.t)}s ko badal rahe hain.",
+                        color = FiltromAmber,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        Ease.NAMES.forEach { e ->
+                            FilterChip(
+                                selected = lk.ease == e,
+                                onClick = {
+                                    state.updateLayer(li) { l ->
+                                        l.copy(kf = l.kf.toMutableList().also { it[lsi] = lk.copy(ease = e) })
+                                    }
+                                },
+                                label = { Text(e) }
+                            )
+                        }
+                    }
+                    TextButton(onClick = {
+                        state.updateLayer(li) { l -> l.copy(kf = l.kf.toMutableList().also { it.removeAt(lsi) }) }
+                    }) { Text("🗑 Ye keyframe hatao") }
+                }
+            }
+            val lg = layer.kf.getOrNull(state.lSel(layer))
+            LabeledSlider("X", lg?.x ?: layer.x, 0f..1f) { v -> state.setLayerGeo(li, x = v) }
+            LabeledSlider("Y", lg?.y ?: layer.y, 0f..1f) { v -> state.setLayerGeo(li, y = v) }
+            LabeledSlider("Size", lg?.s ?: layer.size, 0.1f..1f) { v -> state.setLayerGeo(li, s = v) }
+            LabeledSlider("Rotate", lg?.r ?: layer.rot, -180f..180f) { v -> state.setLayerGeo(li, r = v) }
+            LabeledSlider("Opacity", lg?.op ?: layer.opacity, 0.1f..1f) { v -> state.setLayerGeo(li, op = v) }
             TextButton(onClick = {
                 state.layers.removeAt(li)
                 state.selectedLayer = -1

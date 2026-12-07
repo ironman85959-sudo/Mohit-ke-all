@@ -64,6 +64,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.data.local.ReelDraftStore
+import com.example.data.repository.MediaUploadRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -119,6 +127,7 @@ fun ReelsScreen(
 
     var showStudio by remember { mutableStateOf(false) }
     var studioPresetSound by remember { mutableStateOf<String?>(null) }
+    var studioPresetSoundUrl by remember { mutableStateOf<String?>(null) }
     var activeCommentReel by remember { mutableStateOf<ReelItem?>(null) }
     var activeShareReel by remember { mutableStateOf<ReelItem?>(null) }
     var muted by remember { mutableStateOf(false) }
@@ -188,8 +197,9 @@ fun ReelsScreen(
                             },
                             onShare = { activeShareReel = reel },
                             onSave = { vm.toggleSaveItem("reel_${reel.id}") },
-                            onUseSound = { sound ->
+                            onUseSound = { sound, soundLink ->
                                 studioPresetSound = sound
+                                studioPresetSoundUrl = soundLink
                                 showStudio = true
                             },
                             onDelete = { vm.deleteReel(reel.id) }
@@ -217,6 +227,7 @@ fun ReelsScreen(
             Button(
                 onClick = {
                     studioPresetSound = null
+                    studioPresetSoundUrl = null
                     showStudio = true
                 },
                 modifier = Modifier.testTag("open_reel_studio_button"),
@@ -233,6 +244,7 @@ fun ReelsScreen(
         ReelStudioDialog(
             vm = vm,
             presetSound = studioPresetSound,
+            presetSoundUrl = studioPresetSoundUrl,
             onDismiss = { showStudio = false }
         )
     }
@@ -324,11 +336,34 @@ private fun ReelPlayerCard(
     onOpenComments: () -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
-    onUseSound: (String) -> Unit,
+    onUseSound: (String, String?) -> Unit,
     onDelete: () -> Unit
 ) {
     val liked = currentUserId in reel.likes
     val isMine = reel.userId == currentUserId
+
+    // Reel ke saath uska sound (library / remix) chalao
+    val reelSoundUrl = reel.soundUrl
+    if (!reelSoundUrl.isNullOrBlank()) {
+        DisposableEffect(reelSoundUrl, isPlaying, muted) {
+            var mp: android.media.MediaPlayer? = null
+            if (isPlaying) {
+                mp = try {
+                    android.media.MediaPlayer().apply {
+                        setDataSource(reelSoundUrl)
+                        isLooping = true
+                        val v = if (muted) 0f else 1f
+                        setVolume(v, v)
+                        setOnPreparedListener { it.start() }
+                        prepareAsync()
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            onDispose { runCatching { mp?.release() } }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -342,7 +377,7 @@ private fun ReelPlayerCard(
                     setVideoURI(Uri.parse(reel.videoUrl))
                     setOnPreparedListener { mp ->
                         mp.isLooping = true
-                        val vol = if (muted) 0f else 1f
+                        val vol = if (muted || !reel.soundUrl.isNullOrBlank()) 0f else 1f
                         mp.setVolume(vol, vol)
                         if (isPlaying) start()
                     }
@@ -434,7 +469,7 @@ private fun ReelPlayerCard(
                         Surface(
                             color = Color.White.copy(alpha = 0.18f),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.clickable { onUseSound(snd) }
+                            modifier = Modifier.clickable { onUseSound(snd, reel.soundUrl) }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -499,16 +534,25 @@ private fun ReelPlayerCard(
 fun ReelStudioDialog(
     vm: FiltromViewModel,
     presetSound: String?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    presetSoundUrl: String? = null
 ) {
     val context = LocalContext.current
+    val studioScope = rememberCoroutineScope()
+    val draftStore = remember { ReelDraftStore(context) }
+    var drafts by remember { mutableStateOf(draftStore.list()) }
+    var draftId by remember { mutableStateOf<String?>(null) }
+    val soundLibrary by produceState(initialValue = emptyList<MediaUploadRepository.SoundItem>()) {
+        value = vm.loadSounds()
+    }
     val busy by vm.busy.collectAsStateWithLifecycle()
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var caption by remember { mutableStateOf("") }
     var filterName by remember { mutableStateOf("Normal") }
     var overlayText by remember { mutableStateOf("") }
-    var soundName by remember { mutableStateOf(presetSound ?: "Midnight Glow") }
+    var soundName by remember { mutableStateOf(presetSound ?: "Original Audio") }
+    var soundUrl by remember { mutableStateOf(presetSoundUrl) }
     var speedLabel by remember { mutableStateOf("1.0x") }
     var trimEndSec by remember { mutableFloatStateOf(30f) }
 
@@ -700,8 +744,21 @@ fun ReelStudioDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
-                    listOf("Midnight Glow", "Golden Hour", "City Walk", "Lo-Fi Drift", "Original Audio").forEach { snd ->
-                        FilterChip(selected = soundName == snd, onClick = { soundName = snd }, label = { Text("♪ $snd") })
+                    FilterChip(
+                        selected = soundUrl == null && soundName == "Original Audio",
+                        onClick = { soundName = "Original Audio"; soundUrl = null },
+                        label = { Text("♪ Original Audio") }
+                    )
+                    // Remix: kisi dusri reel ka sound "Use sound" se aata hai, wo library me na ho to bhi dikhta hai
+                    if (soundUrl != null && soundLibrary.none { it.url == soundUrl }) {
+                        FilterChip(selected = true, onClick = {}, label = { Text("♪ $soundName") })
+                    }
+                    soundLibrary.forEach { snd ->
+                        FilterChip(
+                            selected = soundUrl == snd.url,
+                            onClick = { soundName = snd.name; soundUrl = snd.url },
+                            label = { Text("♪ ${snd.name}") }
+                        )
                     }
                 }
 
@@ -720,6 +777,68 @@ fun ReelStudioDialog(
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth().testTag("reel_caption_input")
                 )
+
+                OutlinedButton(
+                    onClick = {
+                        val uri = videoUri
+                        if (uri == null) {
+                            vm.emitToast("Please record or pick a video first.")
+                            return@OutlinedButton
+                        }
+                        studioScope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    draftStore.save(
+                                        uri, draftId, caption, filterName, overlayText,
+                                        soundName, soundUrl, speedLabel, trimEndSec
+                                    )
+                                }
+                            }
+                            res.onSuccess {
+                                draftId = it.id
+                                videoUri = Uri.fromFile(java.io.File(it.videoPath))
+                                drafts = draftStore.list()
+                                vm.emitToast("Draft saved.")
+                            }.onFailure { vm.emitToast(it.message ?: "Draft save failed.") }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save as draft")
+                }
+
+                if (drafts.isNotEmpty()) {
+                    Text("Drafts (${drafts.size})", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        drafts.forEach { d ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FilterChip(
+                                    selected = draftId == d.id,
+                                    onClick = {
+                                        draftId = d.id
+                                        videoUri = Uri.fromFile(java.io.File(d.videoPath))
+                                        caption = d.caption
+                                        filterName = d.filterName
+                                        overlayText = d.overlayText
+                                        soundName = d.soundName
+                                        soundUrl = d.soundUrl
+                                        speedLabel = d.speedLabel
+                                        trimEndSec = d.trimEndSec
+                                    },
+                                    label = { Text(d.caption.ifBlank { "Untitled draft" }.take(18)) }
+                                )
+                                TextButton(onClick = {
+                                    draftStore.delete(d.id)
+                                    if (draftId == d.id) draftId = null
+                                    drafts = draftStore.list()
+                                }) { Text("✕") }
+                            }
+                        }
+                    }
+                }
 
                 Button(
                     onClick = {
@@ -741,7 +860,11 @@ fun ReelStudioDialog(
                             filterName = filterName,
                             overlaySummary = summary,
                             soundName = soundName,
-                            onDone = onDismiss
+                            onDone = {
+                                draftId?.let { draftStore.delete(it) }
+                                onDismiss()
+                            },
+                            soundUrl = soundUrl
                         )
                     },
                     enabled = !busy,

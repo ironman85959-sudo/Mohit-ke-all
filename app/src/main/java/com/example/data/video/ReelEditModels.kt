@@ -39,6 +39,9 @@ data class EditLayer(
     val color: Int = Color.WHITE,
     val stroke: Boolean = false,
     val bitmap: Bitmap? = null,
+    val keyed: Bitmap? = null,      // green screen hata hua version
+    val keyOn: Boolean = false,
+    val keyAuto: Boolean = false,   // kone green mile to auto-detect
     val start: Float = 0f,
     val end: Float = 5f,
     val x: Float = 0.5f,
@@ -179,7 +182,7 @@ object LayerRenderer {
                 c.drawText(txt, 0f, baseline, p)
             }
             LayerKind.IMAGE -> {
-                val bmp = layer.bitmap
+                val bmp = (if (layer.keyOn) layer.keyed else null) ?: layer.bitmap
                 if (bmp != null && bmp.width > 0) {
                     val bw = layer.size * w
                     val bh = bw * bmp.height / bmp.width

@@ -59,7 +59,9 @@ class ReelExporter(private val context: Context) {
         val drawing: Bitmap?,
         val filterName: String,
         val transition: String = "None",
-        val reverse: Boolean = false
+        val reverse: Boolean = false,
+        val adjust: EditAdjust = EditAdjust(),
+        val chroma: ChromaSettings = ChromaSettings()
     )
 
     companion object {
@@ -230,7 +232,9 @@ class ReelExporter(private val context: Context) {
                 OUT_W, OUT_H, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
             )
         )
+        if (req.chroma.enabled) videoFx.add(ChromaKeyEffect(req.chroma))
         videoFx.addAll(filterEffects(req.filterName))
+        if (!req.adjust.isDefault) videoFx.add(AdjustEffect(req.adjust))
         if (withFinalFx) videoFx.addAll(finalEffects(req, total))
 
         return Composition.Builder(sequence)
@@ -269,6 +273,10 @@ class ReelExporter(private val context: Context) {
             RgbAdjustment.Builder().setRedScale(1.08f).setBlueScale(0.88f).build(),
             HslAdjustment.Builder().adjustSaturation(-30f).build(),
             Contrast(-0.1f)
+        )
+        "Vivid" -> listOf(
+            HslAdjustment.Builder().adjustSaturation(45f).build(),
+            Contrast(0.1f)
         )
         "Neon" -> listOf(
             HslAdjustment.Builder().adjustSaturation(55f).build(),

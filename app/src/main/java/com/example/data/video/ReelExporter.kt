@@ -61,7 +61,8 @@ class ReelExporter(private val context: Context) {
         val transition: String = "None",
         val reverse: Boolean = false,
         val adjust: EditAdjust = EditAdjust(),
-        val chroma: ChromaSettings = ChromaSettings()
+        val chroma: ChromaSettings = ChromaSettings(),
+        val vkf: List<VKey> = emptyList()
     )
 
     companion object {
@@ -202,12 +203,27 @@ class ReelExporter(private val context: Context) {
     private fun finalEffects(req: Request, total: Float): List<Effect> {
         val fx = mutableListOf<Effect>()
         if (req.transition != "None") fx.add(TransitionEffect(req.transition, total))
-        val overlays = mutableListOf<TextureOverlay>()
-        for (layer in req.layers) {
-            overlays.add(TimedFrameOverlay(LayerRenderer.render(layer, OUT_W, OUT_H), layer.start, layer.end))
+        val hidden = Bitmap.createBitmap(OUT_W, OUT_H, Bitmap.Config.ARGB_8888)
+        var batch = mutableListOf<TextureOverlay>()
+        fun flush() {
+            if (batch.isNotEmpty()) {
+                fx.add(OverlayEffect(ImmutableList.copyOf(batch)))
+                batch = mutableListOf()
+            }
         }
-        req.drawing?.let { overlays.add(TimedFrameOverlay(it, 0f, Float.MAX_VALUE)) }
-        if (overlays.isNotEmpty()) fx.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+        // Layers ka order bana rahe: normal layers ek OverlayEffect me, blend-mode wale alag shader effect me
+        for (layer in req.layers) {
+            val src = LayerBitmapSource(layer, OUT_W, OUT_H, hidden)
+            val mode = LayerAnim.blendIndex(layer.blend)
+            if (mode > 0) {
+                flush()
+                fx.add(BlendLayerEffect(src, mode))
+            } else {
+                batch.add(AnimLayerOverlay(src))
+            }
+        }
+        req.drawing?.let { batch.add(TimedFrameOverlay(it, 0f, Float.MAX_VALUE)) }
+        flush()
         return fx
     }
 
@@ -234,7 +250,13 @@ class ReelExporter(private val context: Context) {
         )
         if (req.chroma.enabled) videoFx.add(ChromaKeyEffect(req.chroma))
         videoFx.addAll(filterEffects(req.filterName))
-        if (!req.adjust.isDefault) videoFx.add(AdjustEffect(req.adjust))
+        if (!req.adjust.isDefault || req.vkf.isNotEmpty()) {
+            val keys = req.vkf.sortedBy { it.t }
+            val base = req.adjust
+            val rev = req.reverse
+            // Reverse me pass 1 forward chalta hai, isliye keyframe ka time ulta karte hain
+            videoFx.add(AdjustEffect { t -> Keyframes.interpV(keys, if (rev) total - t else t, base) })
+        }
         if (withFinalFx) videoFx.addAll(finalEffects(req, total))
 
         return Composition.Builder(sequence)

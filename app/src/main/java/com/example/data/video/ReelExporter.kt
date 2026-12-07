@@ -16,7 +16,6 @@ import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.common.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
@@ -357,14 +356,12 @@ class ReelExporter(private val context: Context) {
         private val startSec: Float,
         private val endSec: Float
     ) : BitmapOverlay() {
-        private val visible = OverlaySettings.Builder().build()
-        private val hidden = OverlaySettings.Builder().setAlphaScale(0f).build()
+        // OverlaySettings API 1.8 me badal gayi; isliye time window ke bahar poora transparent bitmap dete hain.
+        private val blank: Bitmap = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
 
-        override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
-
-        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        override fun getBitmap(presentationTimeUs: Long): Bitmap {
             val t = presentationTimeUs / 1_000_000f
-            return if (t >= startSec && t < endSec) visible else hidden
+            return if (t >= startSec && t < endSec) bitmap else blank
         }
     }
 }

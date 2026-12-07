@@ -225,6 +225,7 @@ data class ChatThread(
     val ttlSeconds: Int = 0,
     val readState: Map<String, Any> = emptyMap(),
     val typingState: Map<String, Any> = emptyMap(),
+    val typing: Map<String, Any> = emptyMap(),
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )

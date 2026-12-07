@@ -40,11 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.data.video.EditFreeze
 import com.example.data.video.EditLayer
 import com.example.data.video.EditPart
 import com.example.data.video.LayerKind
 import com.example.data.video.LayerRenderer
 import com.example.data.video.ReelEditMath
+import com.example.data.video.Segment
+import com.example.data.video.TransitionMath
 import com.example.ui.theme.FiltromAmber
 
 /** Studio ka poora edit state: parts (split/delete/speed), trim range, layers. */
@@ -58,6 +61,10 @@ class ReelEditState {
     var selectedLayer by mutableIntStateOf(-1)
     val parts = mutableStateListOf<EditPart>()
     val layers = mutableStateListOf<EditLayer>()
+    val freezes = mutableStateListOf<EditFreeze>()
+    var freezeDur by mutableFloatStateOf(2f)
+    var reverse by mutableStateOf(false)
+    var transition by mutableStateOf("None")
     private var nextId = 1L
 
     fun reset(duration: Float) {
@@ -70,13 +77,29 @@ class ReelEditState {
         selectedPart = 0
         layers.clear()
         selectedLayer = -1
+        freezes.clear()
+        reverse = false
+        transition = "None"
     }
 
     fun effectiveParts(): List<EditPart> = ReelEditMath.effectiveParts(parts, trimStart, trimEnd)
 
     fun keptParts(): List<EditPart> = effectiveParts().filter { !it.deleted }
 
-    fun outputLength(): Float = ReelEditMath.outputLength(parts, trimStart, trimEnd)
+    fun outputLength(): Float = ReelEditMath.outputLength(parts, trimStart, trimEnd, freezes.toList())
+
+    fun segments(): List<Segment> =
+        ReelEditMath.buildSegments(parts.toList(), trimStart, trimEnd, freezes.toList())
+
+    /** Playhead par freeze frame jodta hai. Error message ya null. */
+    fun addFreeze(): String? {
+        val t = playhead
+        val ok = effectiveParts().any { !it.deleted && t >= it.a && t < it.b - 0.1f }
+        if (!ok) return "Freeze ke liye playhead kisi rakhe hue part ke andar rakho."
+        if (freezes.size >= 5) return "Max 5 freeze frames."
+        freezes.add(EditFreeze(t, freezeDur))
+        return null
+    }
 
     val isEdited: Boolean
         get() = durationSec > 0f && (
@@ -84,7 +107,10 @@ class ReelEditState {
                 parts.any { it.rate != 1f || it.deleted } ||
                 trimStart > 0.05f ||
                 trimEnd < durationSec - 0.05f ||
-                layers.isNotEmpty()
+                layers.isNotEmpty() ||
+                freezes.isNotEmpty() ||
+                reverse ||
+                transition != "None"
             )
 
     /** Playhead par part ko do tukdo me todta hai. Error message ya null. */
@@ -279,6 +305,62 @@ fun ReelEditorPanel(
                     selected = selPart?.rate == r,
                     onClick = { state.setRate(r) },
                     label = { Text("${r}x") }
+                )
+            }
+        }
+
+        // Freeze, reverse, transition
+        Text("Freeze · Reverse · Transition", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            listOf(1f, 2f, 3f).forEach { d ->
+                FilterChip(
+                    selected = state.freezeDur == d,
+                    onClick = { state.freezeDur = d },
+                    label = { Text("${d.toInt()}s") }
+                )
+            }
+            OutlinedButton(onClick = { state.addFreeze()?.let(toast) }) { Text("❄ Freeze here") }
+        }
+        if (state.freezes.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                state.freezes.forEachIndexed { i, f ->
+                    FilterChip(
+                        selected = true,
+                        onClick = { state.freezes.removeAt(i) },
+                        label = { Text("❄ ${"%.1f".format(f.t)}s · ${f.d.toInt()}s ✕") }
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("⏪ Reverse (poora reel)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Box(Modifier.width(8.dp))
+            Switch(checked = state.reverse, onCheckedChange = { state.reverse = it })
+        }
+        if (state.reverse) {
+            Text(
+                "Reverse me export 2 baar chalta hai, thoda zyada time lagega.",
+                color = Color.LightGray,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        Text("Transition (reel ke shuru aur end me)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            TransitionMath.NAMES.forEach { n ->
+                FilterChip(
+                    selected = state.transition == n,
+                    onClick = { state.transition = n },
+                    label = { Text(n) }
                 )
             }
         }

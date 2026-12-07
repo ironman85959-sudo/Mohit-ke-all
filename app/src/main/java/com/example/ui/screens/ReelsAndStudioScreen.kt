@@ -733,7 +733,8 @@ fun ReelStudioDialog(
                 val allLayers = listOfNotNull(quickLayer) + editState.layers
                 val srcPlayhead = editState.playhead
                 val outTime = ReelEditMath.toOutputTime(
-                    editState.parts.toList(), editState.trimStart, editState.trimEnd, srcPlayhead
+                    editState.parts.toList(), editState.trimStart, editState.trimEnd, srcPlayhead,
+                    editState.freezes.toList()
                 )
 
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1037,8 +1038,8 @@ fun ReelStudioDialog(
                             return@Button
                         }
 
-                        val kept = editState.keptParts()
-                        if (kept.isEmpty()) {
+                        val segs = editState.segments()
+                        if (segs.isEmpty()) {
                             vm.emitToast("Koi part bacha nahi.")
                             return@Button
                         }
@@ -1061,7 +1062,10 @@ fun ReelStudioDialog(
                                 }
                             } else null
                             val res = exporter.export(
-                                ReelExporter.Request(uri, kept, layersForExport, drawing, filterName)
+                                ReelExporter.Request(
+                                    uri, segs, layersForExport, drawing, filterName,
+                                    editState.transition, editState.reverse
+                                )
                             ) { exportPct = it }
                             exporting = false
                             res.onSuccess { file ->

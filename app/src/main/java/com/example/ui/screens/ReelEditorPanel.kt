@@ -1,0 +1,406 @@
+package com.example.ui.screens
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.example.data.video.EditLayer
+import com.example.data.video.EditPart
+import com.example.data.video.LayerKind
+import com.example.data.video.LayerRenderer
+import com.example.data.video.ReelEditMath
+import com.example.ui.theme.FiltromAmber
+
+/** Studio ka poora edit state: parts (split/delete/speed), trim range, layers. */
+class ReelEditState {
+    var durationSec by mutableFloatStateOf(0f)
+    var playhead by mutableFloatStateOf(0f)
+    var scrubbing by mutableStateOf(false)
+    var trimStart by mutableFloatStateOf(0f)
+    var trimEnd by mutableFloatStateOf(0f)
+    var selectedPart by mutableIntStateOf(0)
+    var selectedLayer by mutableIntStateOf(-1)
+    val parts = mutableStateListOf<EditPart>()
+    val layers = mutableStateListOf<EditLayer>()
+    private var nextId = 1L
+
+    fun reset(duration: Float) {
+        durationSec = duration
+        playhead = 0f
+        trimStart = 0f
+        trimEnd = minOf(duration, ReelEditMath.MAX_REEL_SEC)
+        parts.clear()
+        if (duration > 0f) parts.add(EditPart(0f, duration))
+        selectedPart = 0
+        layers.clear()
+        selectedLayer = -1
+    }
+
+    fun effectiveParts(): List<EditPart> = ReelEditMath.effectiveParts(parts, trimStart, trimEnd)
+
+    fun keptParts(): List<EditPart> = effectiveParts().filter { !it.deleted }
+
+    fun outputLength(): Float = ReelEditMath.outputLength(parts, trimStart, trimEnd)
+
+    val isEdited: Boolean
+        get() = durationSec > 0f && (
+            parts.size > 1 ||
+                parts.any { it.rate != 1f || it.deleted } ||
+                trimStart > 0.05f ||
+                trimEnd < durationSec - 0.05f ||
+                layers.isNotEmpty()
+            )
+
+    /** Playhead par part ko do tukdo me todta hai. Error message ya null. */
+    fun split(): String? {
+        val t = playhead
+        val m = ReelEditMath.MIN_PART_SEC
+        val i = parts.indexOfFirst { t > it.a + m && t < it.b - m }
+        if (i < 0) return "Playhead ko kisi part ke beech me rakho (kinare par nahi)."
+        val p = parts[i]
+        parts[i] = p.copy(b = t)
+        parts.add(i + 1, p.copy(a = t))
+        selectedPart = i + 1
+        return null
+    }
+
+    fun toggleDelete(): String? {
+        val i = selectedPart
+        val p = parts.getOrNull(i) ?: return null
+        if (!p.deleted && parts.count { !it.deleted } < 2) return "Kam se kam ek part rakhna hoga."
+        parts[i] = p.copy(deleted = !p.deleted)
+        return null
+    }
+
+    fun setRate(rate: Float) {
+        val p = parts.getOrNull(selectedPart) ?: return
+        parts[selectedPart] = p.copy(rate = rate)
+    }
+
+    fun setAllRates(rate: Float) {
+        for (i in parts.indices) parts[i] = parts[i].copy(rate = rate)
+    }
+
+    fun addTextLayer(): EditLayer {
+        val text = "Your text"
+        val l = EditLayer(
+            id = nextId++,
+            kind = LayerKind.TEXT,
+            text = text,
+            size = LayerRenderer.defaultTextSize(text, "Bold"),
+            start = 0f,
+            end = maxOf(outputLength(), 1f),
+            y = 0.35f
+        )
+        layers.add(l)
+        selectedLayer = layers.lastIndex
+        return l
+    }
+
+    fun addImageLayer(bmp: Bitmap) {
+        layers.add(
+            EditLayer(
+                id = nextId++,
+                kind = LayerKind.IMAGE,
+                bitmap = bmp,
+                size = 0.22f,
+                x = 0.82f,
+                y = 0.1f,
+                start = 0f,
+                end = maxOf(outputLength(), 1f),
+                opacity = 0.85f
+            )
+        )
+        selectedLayer = layers.lastIndex
+    }
+
+    fun updateLayer(i: Int, change: (EditLayer) -> EditLayer) {
+        val l = layers.getOrNull(i) ?: return
+        layers[i] = change(l)
+    }
+}
+
+private val TEXT_COLORS = listOf(
+    0xFFFFFFFF, 0xFFF5A524, 0xFFFF5C8A, 0xFF4ADE80, 0xFF60A5FA, 0xFF000000
+).map { it.toInt() }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReelEditorPanel(
+    state: ReelEditState,
+    onSeek: (Float) -> Unit,
+    onAddWatermark: () -> Unit,
+    toast: (String) -> Unit
+) {
+    val dur = state.durationSec
+    if (dur <= 0f) {
+        Text(
+            "Video record/pick karo, phir edit tools (trim, split, speed, text, watermark) khulenge.",
+            color = Color.LightGray,
+            style = MaterialTheme.typography.labelSmall
+        )
+        return
+    }
+    val outLen = state.outputLength()
+    val selPart = state.parts.getOrNull(state.selectedPart)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "✂ Edit · reel ${"%.1f".format(outLen)}s / 60s",
+            color = if (outLen > ReelEditMath.MAX_REEL_SEC + 0.5f) Color(0xFFFF6B6B) else Color.White,
+            style = MaterialTheme.typography.labelLarge
+        )
+
+        // Playhead
+        Text("Playhead ${"%.1f".format(state.playhead)}s", color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Slider(
+            value = state.playhead.coerceIn(0f, dur),
+            onValueChange = {
+                state.scrubbing = true
+                state.playhead = it
+                onSeek(it)
+            },
+            onValueChangeFinished = { state.scrubbing = false },
+            valueRange = 0f..dur
+        )
+
+        // Trim
+        Text(
+            "Trim ${"%.1f".format(state.trimStart)}s – ${"%.1f".format(state.trimEnd)}s",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall
+        )
+        RangeSlider(
+            value = state.trimStart.coerceIn(0f, dur)..state.trimEnd.coerceIn(0f, dur),
+            onValueChange = { r ->
+                if (r.endInclusive - r.start >= 0.5f) {
+                    state.trimStart = r.start
+                    state.trimEnd = r.endInclusive
+                }
+            },
+            valueRange = 0f..dur
+        )
+
+        // Parts timeline
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+        ) {
+            state.parts.forEachIndexed { i, p ->
+                val outside = p.b <= state.trimStart || p.a >= state.trimEnd
+                Box(
+                    modifier = Modifier
+                        .weight(maxOf(p.b - p.a, 0.01f))
+                        .fillMaxHeight()
+                        .padding(horizontal = 1.dp)
+                        .background(
+                            when {
+                                p.deleted -> Color(0xFF5A1F1F)
+                                i == state.selectedPart -> FiltromAmber.copy(alpha = if (outside) 0.3f else 1f)
+                                else -> Color(0xFF3A4366).copy(alpha = if (outside) 0.4f else 1f)
+                            }
+                        )
+                        .clickable {
+                            state.selectedPart = i
+                            state.playhead = p.a
+                            onSeek(p.a)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        when {
+                            p.deleted -> "✕"
+                            p.rate != 1f -> "${p.rate}x"
+                            else -> "${i + 1}"
+                        },
+                        color = if (i == state.selectedPart && !p.deleted) Color.Black else Color.White,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { state.split()?.let(toast) }) { Text("✂ Split") }
+            OutlinedButton(onClick = { state.toggleDelete()?.let(toast) }) {
+                Text(if (selPart?.deleted == true) "↩ Restore" else "🗑 Delete part")
+            }
+        }
+
+        Text(
+            "Part ${state.selectedPart + 1} speed",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            ReelEditMath.SPEEDS.forEach { r ->
+                FilterChip(
+                    selected = selPart?.rate == r,
+                    onClick = { state.setRate(r) },
+                    label = { Text("${r}x") }
+                )
+            }
+        }
+
+        // Layers
+        Text("Layers (text / watermark)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { state.addTextLayer() }) { Text("+ Text") }
+            OutlinedButton(onClick = onAddWatermark) { Text("+ Watermark") }
+        }
+        if (state.layers.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                state.layers.forEachIndexed { i, l ->
+                    FilterChip(
+                        selected = i == state.selectedLayer,
+                        onClick = { state.selectedLayer = i },
+                        label = {
+                            Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "🖼 Logo ${i + 1}")
+                        }
+                    )
+                }
+            }
+        }
+
+        val li = state.selectedLayer
+        val layer = state.layers.getOrNull(li)
+        if (layer != null) {
+            if (layer.kind == LayerKind.TEXT) {
+                OutlinedTextField(
+                    value = layer.text,
+                    onValueChange = { v -> state.updateLayer(li) { it.copy(text = v.take(60)) } },
+                    label = { Text("Text") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerRenderer.FONT_KEYS.forEach { f ->
+                        FilterChip(
+                            selected = layer.fontKey == f,
+                            onClick = { state.updateLayer(li) { it.copy(fontKey = f) } },
+                            label = { Text(f) }
+                        )
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TEXT_COLORS.forEach { c ->
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(c))
+                                .border(
+                                    width = if (layer.color == c) 3.dp else 1.dp,
+                                    color = if (layer.color == c) FiltromAmber else Color.Gray,
+                                    shape = CircleShape
+                                )
+                                .clickable { state.updateLayer(li) { it.copy(color = c) } }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Outline", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Box(Modifier.width(8.dp))
+                    Switch(
+                        checked = layer.stroke,
+                        onCheckedChange = { v -> state.updateLayer(li) { it.copy(stroke = v) } }
+                    )
+                }
+            }
+
+            val hi = maxOf(outLen, 0.5f)
+            Text(
+                "Dikhega ${"%.1f".format(layer.start)}s – ${"%.1f".format(layer.end)}s (reel time)",
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall
+            )
+            RangeSlider(
+                value = layer.start.coerceIn(0f, hi)..layer.end.coerceIn(0f, hi),
+                onValueChange = { r -> state.updateLayer(li) { it.copy(start = r.start, end = r.endInclusive) } },
+                valueRange = 0f..hi
+            )
+            LabeledSlider("X", layer.x, 0f..1f) { v -> state.updateLayer(li) { it.copy(x = v) } }
+            LabeledSlider("Y", layer.y, 0f..1f) { v -> state.updateLayer(li) { it.copy(y = v) } }
+            LabeledSlider("Size", layer.size, 0.1f..1f) { v -> state.updateLayer(li) { it.copy(size = v) } }
+            LabeledSlider("Rotate", layer.rot, -180f..180f) { v -> state.updateLayer(li) { it.copy(rot = v) } }
+            LabeledSlider("Opacity", layer.opacity, 0.1f..1f) { v -> state.updateLayer(li) { it.copy(opacity = v) } }
+            TextButton(onClick = {
+                state.layers.removeAt(li)
+                state.selectedLayer = -1
+            }) { Text("🗑 Layer hatao") }
+        }
+    }
+}
+
+@Composable
+private fun LabeledSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.width(56.dp)
+        )
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}

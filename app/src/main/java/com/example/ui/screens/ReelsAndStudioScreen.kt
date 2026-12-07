@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.VideoView
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,7 +73,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.local.ReelDraftStore
 import com.example.data.repository.MediaUploadRepository
+import com.example.data.video.EditLayer
+import com.example.data.video.LayerKind
+import com.example.data.video.LayerRenderer
+import com.example.data.video.ReelEditMath
+import com.example.data.video.ReelExporter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
@@ -84,6 +95,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -569,6 +585,16 @@ fun ReelStudioDialog(
     var speedLabel by remember { mutableStateOf("1.0x") }
     var trimEndSec by remember { mutableFloatStateOf(30f) }
 
+    // D1: asli video edit (Media3)
+    val editState = remember { ReelEditState() }
+    val exporter = remember { ReelExporter(context) }
+    var previewSize by remember { mutableStateOf(IntSize.Zero) }
+    var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
+    var playerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    var exportPct by remember { mutableStateOf(0) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+
     val drawPaths = remember { mutableStateListOf<List<Offset>>() }
     var activeStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
@@ -577,6 +603,79 @@ fun ReelStudioDialog(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) videoUri = uri
+    }
+
+    val watermarkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            studioScope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()
+                }?.let { b ->
+                    if (b.width > 720) {
+                        Bitmap.createScaledBitmap(b, 720, (b.height * 720f / b.width).toInt().coerceAtLeast(1), true)
+                    } else b
+                }
+                if (bmp != null) editState.addImageLayer(bmp) else vm.emitToast("Image load nahi hui.")
+            }
+        }
+    }
+
+    LaunchedEffect(videoUri) {
+        val uri = videoUri
+        if (uri == null) {
+            editState.reset(0f)
+        } else {
+            val d = withContext(Dispatchers.IO) {
+                runCatching {
+                    val r = MediaMetadataRetriever()
+                    try {
+                        r.setDataSource(context, uri)
+                        (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000f
+                    } finally {
+                        runCatching { r.release() }
+                    }
+                }.getOrDefault(0f)
+            }
+            editState.reset(d)
+            // purani global speed chip (draft se) sab parts par lagao
+            val sp = speedLabel.removeSuffix("x").toFloatOrNull() ?: 1f
+            if (sp != 1f) editState.setAllRates(sp)
+        }
+    }
+
+    // Preview: deleted/trim se bahar ke hisse skip, part ki speed, playhead sync
+    LaunchedEffect(videoViewRef, playerRef) {
+        while (true) {
+            delay(120)
+            val vv = videoViewRef ?: continue
+            if (editState.durationSec <= 0f || editState.scrubbing) continue
+            val pos = vv.currentPosition / 1000f
+            editState.playhead = pos
+            val eff = editState.effectiveParts()
+            val firstKept = eff.firstOrNull { !it.deleted } ?: continue
+            val cur = eff.firstOrNull { pos >= it.a && pos < it.b }
+            when {
+                cur == null -> {
+                    val next = eff.firstOrNull { it.a > pos && !it.deleted } ?: firstKept
+                    vv.seekTo((next.a * 1000).toInt())
+                }
+                cur.deleted -> {
+                    val next = eff.firstOrNull { it.a >= cur.b && !it.deleted } ?: firstKept
+                    vv.seekTo((next.a * 1000).toInt())
+                }
+                else -> runCatching {
+                    val mp = playerRef
+                    if (mp != null && mp.isPlaying) {
+                        val params = mp.playbackParams
+                        if (params.speed != cur.rate) mp.playbackParams = params.setSpeed(cur.rate)
+                    }
+                }
+            }
+        }
     }
 
     val captureVideoLauncher = rememberLauncherForActivityResult(
@@ -623,73 +722,104 @@ fun ReelStudioDialog(
                     }
                 }
 
-                // Preview + Vector Drawing Board
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF1A2038)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (videoUri != null) {
-                        AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    setVideoURI(videoUri)
-                                    setOnPreparedListener { mp ->
-                                        mp.isLooping = true
-                                        start()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Text(
-                            "Record with Camera or pick a video below",
-                            color = Color.LightGray,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                // Preview + Vector Drawing Board (9:16, export jaisa frame)
+                val quickLayer = if (overlayText.isNotBlank()) {
+                    EditLayer(
+                        id = -1L, kind = LayerKind.TEXT, text = overlayText.take(60), fontKey = "Bold",
+                        stroke = true, size = LayerRenderer.defaultTextSize(overlayText.take(60), "Bold"),
+                        start = 0f, end = 100000f, y = 0.8f
+                    )
+                } else null
+                val allLayers = listOfNotNull(quickLayer) + editState.layers
+                val srcPlayhead = editState.playhead
+                val outTime = ReelEditMath.toOutputTime(
+                    editState.parts.toList(), editState.trimStart, editState.trimEnd, srcPlayhead
+                )
 
-                    Canvas(
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = { start -> activeStroke = listOf(start) },
-                                    onDrag = { change, _ ->
-                                        change.consume()
-                                        activeStroke = activeStroke + change.position
-                                    },
-                                    onDragEnd = {
-                                        if (activeStroke.size > 1) drawPaths.add(activeStroke)
-                                        activeStroke = emptyList()
-                                    }
-                                )
-                            }
+                            .height(380.dp)
+                            .aspectRatio(9f / 16f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF1A2038))
+                            .onSizeChanged { previewSize = it },
+                        contentAlignment = Alignment.Center
                     ) {
-                        fun renderStroke(pts: List<Offset>) {
-                            if (pts.size < 2) return
-                            val path = Path().apply {
-                                moveTo(pts[0].x, pts[0].y)
-                                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-                            }
-                            drawPath(path, color = FiltromAmber, style = Stroke(width = 7f))
-                        }
-                        drawPaths.forEach(::renderStroke)
-                        renderStroke(activeStroke)
-                    }
-
-                    if (overlayText.isNotBlank()) {
-                        Surface(color = Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(10.dp)) {
-                            Text(
-                                overlayText,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        if (videoUri != null) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        setOnPreparedListener { mp ->
+                                            mp.isLooping = true
+                                            playerRef = mp
+                                            start()
+                                        }
+                                        videoViewRef = this
+                                    }
+                                },
+                                update = { vv ->
+                                    if (vv.tag != videoUri) {
+                                        vv.tag = videoUri
+                                        vv.setVideoURI(videoUri)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
                             )
+                        } else {
+                            Text(
+                                "Record with Camera or pick a video below",
+                                color = Color.LightGray,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+
+                        // Layers preview (export wala hi renderer)
+                        if (previewSize.width > 0 && previewSize.height > 0) {
+                            allLayers.forEachIndexed { idx, layer ->
+                                val isSel = layer.id != -1L && editState.layers.getOrNull(editState.selectedLayer)?.id == layer.id
+                                val visible = outTime?.let { t -> t >= layer.start && t < layer.end } ?: false
+                                if (isSel || visible) {
+                                    val bmp = remember(layer, previewSize) {
+                                        LayerRenderer.render(layer, previewSize.width, previewSize.height)
+                                    }
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.FillBounds,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                        }
+
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { start -> activeStroke = listOf(start) },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            activeStroke = activeStroke + change.position
+                                        },
+                                        onDragEnd = {
+                                            if (activeStroke.size > 1) drawPaths.add(activeStroke)
+                                            activeStroke = emptyList()
+                                        }
+                                    )
+                                }
+                        ) {
+                            fun renderStroke(pts: List<Offset>) {
+                                if (pts.size < 2) return
+                                val path = Path().apply {
+                                    moveTo(pts[0].x, pts[0].y)
+                                    for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+                                }
+                                drawPath(path, color = FiltromAmber, style = Stroke(width = size.width * 0.012f))
+                            }
+                            drawPaths.forEach(::renderStroke)
+                            renderStroke(activeStroke)
                         }
                     }
                 }
@@ -744,14 +874,25 @@ fun ReelStudioDialog(
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     listOf("0.5x", "1.0x", "1.5x", "2.0x").forEach { sp ->
-                        FilterChip(selected = speedLabel == sp, onClick = { speedLabel = sp }, label = { Text("Speed $sp") })
+                        FilterChip(
+                            selected = speedLabel == sp,
+                            onClick = {
+                                speedLabel = sp
+                                editState.setAllRates(sp.removeSuffix("x").toFloat())
+                            },
+                            label = { Text("Whole reel $sp") }
+                        )
                     }
                 }
 
-                Column {
-                    Text("Trim Limit: ${trimEndSec.toInt()}s", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(value = trimEndSec, onValueChange = { trimEndSec = it }, valueRange = 5f..60f)
-                }
+                ReelEditorPanel(
+                    state = editState,
+                    onSeek = { t -> videoViewRef?.seekTo((t * 1000).toInt()) },
+                    onAddWatermark = {
+                        watermarkPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    toast = { vm.emitToast(it) }
+                )
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -803,13 +944,13 @@ fun ReelStudioDialog(
                                 runCatching {
                                     draftStore.save(
                                         uri, draftId, caption, filterName, overlayText,
-                                        soundName, soundUrl, speedLabel, trimEndSec
+                                        soundName, soundUrl, speedLabel,
+                                        if (editState.durationSec > 0f) editState.trimEnd else trimEndSec
                                     )
                                 }
                             }
                             res.onSuccess {
                                 draftId = it.id
-                                videoUri = Uri.fromFile(java.io.File(it.videoPath))
                                 drafts = draftStore.list()
                                 vm.emitToast("Draft saved.")
                             }.onFailure { vm.emitToast(it.message ?: "Draft save failed.") }
@@ -853,6 +994,17 @@ fun ReelStudioDialog(
                     }
                 }
 
+                if (exporting) {
+                    Text("Video edit ho rahi hai… $exportPct%", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    OutlinedButton(
+                        onClick = {
+                            exportJob?.cancel()
+                            exporting = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Cancel export") }
+                }
+
                 Button(
                     onClick = {
                         val uri = videoUri
@@ -860,30 +1012,87 @@ fun ReelStudioDialog(
                             vm.emitToast("Please record or pick a video first.")
                             return@Button
                         }
-                        val thumb = extractVideoThumb(context, uri)
+                        val layersForExport = listOfNotNull(quickLayer) + editState.layers.toList()
+                        val needsExport = editState.isEdited || layersForExport.isNotEmpty() ||
+                            drawPaths.isNotEmpty() || filterName != "Normal"
                         val summary = listOfNotNull(
                             overlayText.takeIf { it.isNotBlank() },
                             if (speedLabel != "1.0x") "Speed $speedLabel" else null
                         ).joinToString(" · ").takeIf { it.isNotBlank() }
 
-                        vm.publishReel(
-                            videoUri = uri,
-                            thumbBitmap = thumb,
-                            caption = caption,
-                            filterName = filterName,
-                            overlaySummary = summary,
-                            soundName = soundName,
-                            onDone = {
-                                draftId?.let { draftStore.delete(it) }
-                                onDismiss()
-                            },
-                            soundUrl = soundUrl
-                        )
+                        if (!needsExport) {
+                            vm.publishReel(
+                                videoUri = uri,
+                                thumbBitmap = extractVideoThumb(context, uri),
+                                caption = caption,
+                                filterName = filterName,
+                                overlaySummary = summary,
+                                soundName = soundName,
+                                onDone = {
+                                    draftId?.let { draftStore.delete(it) }
+                                    onDismiss()
+                                },
+                                soundUrl = soundUrl
+                            )
+                            return@Button
+                        }
+
+                        val kept = editState.keptParts()
+                        if (kept.isEmpty()) {
+                            vm.emitToast("Koi part bacha nahi.")
+                            return@Button
+                        }
+                        if (editState.outputLength() > ReelEditMath.MAX_REEL_SEC + 0.5f) {
+                            vm.emitToast("Reel max ${ReelEditMath.MAX_REEL_SEC.toInt()} sec ki ho sakti hai. Trim/split/speed se chhoti karo.")
+                            return@Button
+                        }
+                        val sz = previewSize
+                        val strokes = drawPaths.toList().map { st ->
+                            st.map { o -> Pair(o.x / sz.width.coerceAtLeast(1), o.y / sz.height.coerceAtLeast(1)) }
+                        }
+                        exporting = true
+                        exportPct = 0
+                        exportJob = studioScope.launch {
+                            val drawing = if (strokes.isNotEmpty()) {
+                                withContext(Dispatchers.Default) {
+                                    LayerRenderer.renderDrawing(
+                                        strokes, FiltromAmber.toArgb(), ReelExporter.OUT_W, ReelExporter.OUT_H
+                                    )
+                                }
+                            } else null
+                            val res = exporter.export(
+                                ReelExporter.Request(uri, kept, layersForExport, drawing, filterName)
+                            ) { exportPct = it }
+                            exporting = false
+                            res.onSuccess { file ->
+                                val fileUri = Uri.fromFile(file)
+                                vm.publishReel(
+                                    videoUri = fileUri,
+                                    thumbBitmap = extractVideoThumb(context, fileUri),
+                                    caption = caption,
+                                    filterName = filterName,
+                                    overlaySummary = summary,
+                                    soundName = soundName,
+                                    onDone = {
+                                        file.delete()
+                                        draftId?.let { draftStore.delete(it) }
+                                        onDismiss()
+                                    },
+                                    soundUrl = soundUrl
+                                )
+                            }.onFailure { vm.emitToast("Export fail: ${it.message ?: "unknown error"}") }
+                        }
                     },
-                    enabled = !busy,
+                    enabled = !busy && !exporting,
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("publish_reel_button")
                 ) {
-                    Text(if (busy) "Uploading Reel…" else "Publish Reel")
+                    Text(
+                        when {
+                            exporting -> "Editing video…"
+                            busy -> "Uploading Reel…"
+                            else -> "Publish Reel"
+                        }
+                    )
                 }
             }
         }

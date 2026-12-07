@@ -140,6 +140,13 @@ class ChatRepository(
         chatId
     }
 
+    suspend fun setTyping(chatId: String, typing: Boolean) {
+        val uid = requireUid()
+        db.collection("chats").document(chatId)
+            .update("typing.$uid", if (typing) System.currentTimeMillis() else 0L)
+            .await()
+    }
+
     suspend fun toggleDirectReaction(chatId: String, msg: DirectMessage, emoji: String): Result<Unit> =
         runSafe(OperationType.UPDATE, "chats/$chatId/react") {
             val uid = requireUid()

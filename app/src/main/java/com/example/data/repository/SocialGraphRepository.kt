@@ -16,6 +16,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -35,21 +36,33 @@ class SocialGraphRepository(
     private fun randomId(prefix: String): String =
         "${prefix}_${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
+    // Web users ke docs me "discoverable" aur "userId" fields nahi hote, isliye
+    // filter ke bina bhi padhte hain (rules deny kare to purani filtered query chalti hai).
     fun observeDiscoverableUsers(): Flow<List<UserProfile>> =
-        db.collection("users")
-            .whereEqualTo("discoverable", true)
-            .snapshots()
-            .map { snap ->
-                snap.documents.mapNotNull { doc ->
-                    doc.toObject(UserProfile::class.java, ServerTimestampBehavior.ESTIMATE)
+        kotlinx.coroutines.flow.combine(
+            db.collection("users").snapshots()
+                .map { it.documents }
+                .catch { emit(emptyList()) },
+            db.collection("users").whereEqualTo("discoverable", true).snapshots()
+                .map { it.documents }
+                .catch { emit(emptyList()) }
+        ) { all, filtered ->
+            (all + filtered)
+                .distinctBy { it.id }
+                .mapNotNull { doc ->
+                    val u = doc.toObject(UserProfile::class.java, ServerTimestampBehavior.ESTIMATE)
+                        ?: return@mapNotNull null
+                    if (!u.discoverable) null
+                    else if (u.userId.isBlank()) u.copy(userId = doc.id) else u
                 }
-            }
+        }
 
     fun observeUser(uid: String): Flow<UserProfile?> =
         db.collection("users").document(uid)
             .snapshots()
             .map { doc ->
                 if (doc.exists()) doc.toObject(UserProfile::class.java, ServerTimestampBehavior.ESTIMATE)
+                    ?.let { if (it.userId.isBlank()) it.copy(userId = doc.id) else it }
                 else null
             }
 

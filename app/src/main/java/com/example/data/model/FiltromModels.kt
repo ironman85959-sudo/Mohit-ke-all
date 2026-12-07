@@ -47,7 +47,11 @@ data class UserProfile(
     val streakDay: Int = 0,
     val lastSeen: Timestamp? = null,
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
+    val updatedAt: Timestamp? = null,
+    val suspended: Boolean = false,
+    val strikes: Int = 0,
+    val strikeAt: Timestamp? = null,
+    val reason: String = ""
 )
 
 @Keep

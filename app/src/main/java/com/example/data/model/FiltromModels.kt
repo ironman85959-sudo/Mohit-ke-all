@@ -264,6 +264,7 @@ data class GroupChat(
     val lastSenderId: String = "",
     val callActive: Boolean = false,
     val callKind: String? = null,
+    val call: Map<String, Any>? = null,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )

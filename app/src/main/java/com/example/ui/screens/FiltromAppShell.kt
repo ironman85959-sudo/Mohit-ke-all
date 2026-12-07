@@ -118,14 +118,16 @@ fun FiltromRootApp() {
             )
         } else {
             key(uid) {
-                val vm: FiltromViewModel = viewModel(
-                    key = uid,
-                    factory = FiltromViewModel.Factory(uid, context)
-                )
-                FiltromMainScaffold(
-                    vm = vm,
-                    onSignedOut = { currentUid = auth.currentUser?.uid }
-                )
+                com.example.ui.auth.SuspendGate(uid) {
+                    val vm: FiltromViewModel = viewModel(
+                        key = uid,
+                        factory = FiltromViewModel.Factory(uid, context)
+                    )
+                    FiltromMainScaffold(
+                        vm = vm,
+                        onSignedOut = { currentUid = auth.currentUser?.uid }
+                    )
+                }
             }
         }
     }

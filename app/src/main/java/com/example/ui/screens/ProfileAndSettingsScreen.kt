@@ -775,8 +775,16 @@ fun SettingsScreen(
         }
 
         if (vm.isAdmin()) {
+            var showAdminPanel by remember { mutableStateOf(false) }
+            androidx.compose.material3.Button(
+                onClick = { showAdminPanel = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Open Admin Panel") }
+            if (showAdminPanel) AdminPanelDialog(vm = vm, onDismiss = { showAdminPanel = false })
             AdminStorageCard(vm = vm, modifier = Modifier.fillMaxWidth())
         }
+
+        AccountSecurityCard(modifier = Modifier.fillMaxWidth())
 
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {

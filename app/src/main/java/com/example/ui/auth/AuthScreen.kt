@@ -232,6 +232,14 @@ fun AuthScreen(
                         )
                     }
                 }
+
+                Spacer(Modifier.height(16.dp))
+
+                EmailAuthSection(
+                    ageConfirmed = ageConfirmed,
+                    onSignedIn = onSignedIn,
+                    onError = { errorMessage = it }
+                )
             }
         }
     }

@@ -104,6 +104,62 @@ class FiltromViewModel(
         feedRepo.observeHighlights()
             .toUiStateFlow()
 
+    // ---- Strikes + Admin panel (web jaisa) ----
+    private val adminRepo = com.example.data.repository.AdminRepository()
+
+    val adminReports: StateFlow<List<com.example.data.repository.AdminRepository.AdminReport>> =
+        adminRepo.observeReports()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** DM / group chat ke liye: gaali mile to strike lagta hai (admin ko sirf block). */
+    private fun checkChatSafety(text: String): Boolean {
+        if (!FiltromUtils.containsAbusiveWord(text, emptyList())) return true
+        if (isAdmin()) {
+            emitToast("Message not sent: abusive language.")
+            return false
+        }
+        val had = currentProfile()?.strikes ?: 0
+        viewModelScope.launch {
+            val n = runCatching { adminRepo.addStrike(currentUserId, had) }.getOrNull()
+            emitToast(
+                when (n) {
+                    null -> "Message not sent: abusive language."
+                    1 -> "Warning (strike 1 of 3): your message was not sent because it contains abusive language. Next time your account is suspended for 24 hours."
+                    2 -> "Strike 2 of 3: your account is suspended for 24 hours. One more strike is permanent."
+                    else -> "Your account has been permanently suspended."
+                }
+            )
+        }
+        return false
+    }
+
+    fun adminSuspend(uid: String, reason: String) {
+        if (!isAdmin() || uid == currentUserId) return
+        viewModelScope.launch {
+            runCatching { adminRepo.suspendUser(uid, reason) }.onFailure { emitToast(it.message ?: "Suspend failed.") }
+        }
+    }
+
+    fun adminUnsuspend(uid: String) {
+        if (!isAdmin()) return
+        viewModelScope.launch {
+            runCatching { adminRepo.unsuspendUser(uid) }.onFailure { emitToast(it.message ?: "Unsuspend failed.") }
+        }
+    }
+
+    fun adminRemoveStrike(user: UserProfile, all: Boolean) {
+        if (!isAdmin()) return
+        viewModelScope.launch {
+            runCatching { adminRepo.removeStrike(user.id, user.strikes, user.suspended, all) }
+                .onFailure { emitToast(it.message ?: "Failed.") }
+        }
+    }
+
+    fun adminDismissReport(id: String) {
+        if (!isAdmin()) return
+        viewModelScope.launch { runCatching { adminRepo.dismissReport(id) } }
+    }
+
     // ---- Admin storage (web jaisa): sirf admin gmail + verified email ----
     val storageConfig = mediaRepo.config
 
@@ -827,7 +883,7 @@ class FiltromViewModel(
     ) {
         val me = currentProfile() ?: return
         if (text.isBlank() && photoUri == null && sharedRef == null) return
-        if (text.isNotBlank() && !checkSafety(text)) return
+        if (text.isNotBlank() && !checkChatSafety(text)) return
         viewModelScope.launch {
             _busy.value = true
             val photoUrl = photoUri?.let { mediaRepo.uploadImageUri(it, localPrefs.value.dataSaver).getOrNull() }
@@ -915,7 +971,7 @@ class FiltromViewModel(
     ) {
         val me = currentProfile() ?: return
         if (text.isBlank() && photoUri == null) return
-        if (text.isNotBlank() && !checkSafety(text)) return
+        if (text.isNotBlank() && !checkChatSafety(text)) return
         viewModelScope.launch {
             _busy.value = true
             val photoUrl = photoUri?.let { mediaRepo.uploadImageUri(it, localPrefs.value.dataSaver).getOrNull() }

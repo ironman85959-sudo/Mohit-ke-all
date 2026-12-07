@@ -39,8 +39,10 @@ class MediaUploadRepository(private val context: Context) {
         val projects: List<SupaProject>,
         val active: Int,
         val cld: List<CldAccount>,
-        val cactive: Int
+        val cactive: Int,
+        val soundsUrl: String? = null
     )
+    data class SoundItem(val name: String, val artist: String, val url: String)
 
     private val defaultSupa = SupaProject(
         "Main",
@@ -73,7 +75,7 @@ class MediaUploadRepository(private val context: Context) {
                 }.ifEmpty { listOf(defaultCld) }
                 val a = ((d.getLong("active") ?: 0L).toInt()).coerceIn(0, ps.size - 1)
                 val ca = ((d.getLong("cactive") ?: 0L).toInt()).coerceIn(0, cs.size - 1)
-                _config.value = StorageConfig(ps, a, cs, ca)
+                _config.value = StorageConfig(ps, a, cs, ca, d.getString("soundsUrl")?.takeIf { it.isNotBlank() })
             }
         }
     }
@@ -98,6 +100,51 @@ class MediaUploadRepository(private val context: Context) {
             ),
             SetOptions.merge()
         ).await()
+    }
+
+    // Admin: sounds.json ka link (khali chhodo to active Supabase bucket ka sounds.json use hota hai)
+    suspend fun saveSoundsUrl(url: String) {
+        configRef.set(mapOf("soundsUrl" to url.trim()), SetOptions.merge()).await()
+    }
+
+    @Volatile private var soundsCache: List<SoundItem>? = null
+
+    // Web jaisa sounds.json: [{name, artist, url | file}]
+    suspend fun loadSounds(force: Boolean = false): List<SoundItem> = withContext(Dispatchers.IO) {
+        if (!force) soundsCache?.let { return@withContext it }
+        val c = _config.value
+        val candidates = buildList {
+            c.soundsUrl?.let { add(it) }
+            rotated(c.projects, c.active).forEach {
+                add("${it.url}/storage/v1/object/public/${it.bucket}/sounds.json")
+                add("${it.url}/storage/v1/object/public/${it.bucket}/sounds/sounds.json")
+            }
+        }
+        for (u in candidates) {
+            try {
+                val req = Request.Builder().url(u).get().build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                    val base = u.substringBeforeLast('/') + "/"
+                    val list = (0 until arr.length()).mapNotNull { i ->
+                        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val name = o.optString("name")
+                        val direct = o.optString("url")
+                        val file = o.optString("file")
+                        val full = when {
+                            direct.isNotBlank() -> direct
+                            file.isNotBlank() -> base + Uri.encode(file, "/")
+                            else -> return@mapNotNull null
+                        }
+                        if (name.isBlank()) null else SoundItem(name, o.optString("artist"), full)
+                    }
+                    soundsCache = list
+                    return@withContext list
+                }
+            } catch (_: Exception) { /* next candidate */ }
+        }
+        emptyList()
     }
 
     // active se shuru karke baaki projects par failover

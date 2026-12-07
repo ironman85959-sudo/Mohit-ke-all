@@ -153,6 +153,9 @@ class FiltromViewModel(
         return false
     }
 
+    /** Live chat / title ke liye: gaali ho to false (aur strike). */
+    fun moderateText(text: String): Boolean = checkChatSafety(text)
+
     fun adminSuspend(uid: String, reason: String) {
         if (!isAdmin() || uid == currentUserId) return
         viewModelScope.launch {

@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,7 +20,9 @@ class ReelDraftStore(private val context: Context) {
         val soundUrl: String?,
         val speedLabel: String,
         val trimEndSec: Float,
-        val savedAt: Long
+        val savedAt: Long,
+        /** D3d: poora edit state (JSON file) save hai ya nahi. Purane drafts me false. */
+        val hasState: Boolean = false
     )
 
     private val dir = File(context.filesDir, "reel_drafts").apply { mkdirs() }
@@ -43,7 +46,8 @@ class ReelDraftStore(private val context: Context) {
                     soundUrl = o.optString("soundUrl").takeIf { it.isNotBlank() },
                     speedLabel = o.optString("speedLabel", "1.0x"),
                     trimEndSec = o.optDouble("trimEndSec", 30.0).toFloat(),
-                    savedAt = o.optLong("savedAt")
+                    savedAt = o.optLong("savedAt"),
+                    hasState = File(dir, "${o.getString("id")}.json").exists()
                 )
             }.sortedByDescending { it.savedAt }
         } catch (_: Exception) {
@@ -61,7 +65,9 @@ class ReelDraftStore(private val context: Context) {
         soundName: String,
         soundUrl: String?,
         speedLabel: String,
-        trimEndSec: Float
+        trimEndSec: Float,
+        stateJson: String? = null,
+        layerBitmaps: Map<Long, Bitmap> = emptyMap()
     ): Draft {
         val id = existingId ?: "d${System.currentTimeMillis()}"
         val target = File(dir, "$id.mp4")
@@ -71,17 +77,38 @@ class ReelDraftStore(private val context: Context) {
                 target.outputStream().use { out -> input.copyTo(out) }
             } ?: throw IllegalStateException("Could not read video for draft.")
         }
+        if (stateJson != null) {
+            File(dir, "$id.json").writeText(stateJson)
+            clearLayerFiles(id)
+            layerBitmaps.forEach { (layerId, bmp) ->
+                File(dir, "${id}_l$layerId.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
         val draft = Draft(
             id, target.absolutePath, caption, filterName, overlayText,
-            soundName, soundUrl, speedLabel, trimEndSec, System.currentTimeMillis()
+            soundName, soundUrl, speedLabel, trimEndSec, System.currentTimeMillis(),
+            hasState = File(dir, "$id.json").exists()
         )
         val all = list().filter { it.id != id } + draft
         persist(all)
         return draft
     }
 
+    /** Draft ka poora edit state (JSON) ya null. */
+    fun readState(id: String): String? =
+        File(dir, "$id.json").takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+
+    /** Draft ke image layer (watermark) ki PNG file. */
+    fun layerFile(id: String, layerId: Long): File = File(dir, "${id}_l$layerId.png")
+
+    private fun clearLayerFiles(id: String) {
+        dir.listFiles()?.filter { it.name.startsWith("${id}_l") && it.name.endsWith(".png") }?.forEach { it.delete() }
+    }
+
     fun delete(id: String) {
         File(dir, "$id.mp4").delete()
+        File(dir, "$id.json").delete()
+        clearLayerFiles(id)
         persist(list().filter { it.id != id })
     }
 

@@ -288,35 +288,21 @@ fun InviteQrPattern(
     inviteText: String,
     modifier: Modifier = Modifier
 ) {
-    val gridSize = 21
+    // Asli scannable QR (ZXing)
     val matrix = remember(inviteText) {
-        val cells = Array(gridSize) { BooleanArray(gridSize) }
-        fun drawFinder(top: Int, left: Int) {
-            for (r in 0 until 7) {
-                for (c in 0 until 7) {
-                    val onEdge = r == 0 || r == 6 || c == 0 || c == 6
-                    val inCore = r in 2..4 && c in 2..4
-                    cells[top + r][left + c] = onEdge || inCore
-                }
-            }
-        }
-        drawFinder(0, 0)
-        drawFinder(0, gridSize - 7)
-        drawFinder(gridSize - 7, 0)
-        var seed = inviteText.hashCode().toLong()
-        for (r in 0 until gridSize) {
-            for (c in 0 until gridSize) {
-                val inFinder = (r < 8 && c < 8) ||
-                    (r < 8 && c >= gridSize - 8) ||
-                    (r >= gridSize - 8 && c < 8)
-                if (!inFinder) {
-                    seed = (seed * 6364136223846793005L + 1442695040888963407L)
-                    cells[r][c] = ((seed ushr 32) and 1L) == 1L
-                }
-            }
-        }
-        cells
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(
+            inviteText,
+            com.google.zxing.BarcodeFormat.QR_CODE,
+            0,
+            0,
+            mapOf(
+                com.google.zxing.EncodeHintType.MARGIN to 0,
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M
+            )
+        )
+        Array(m.height) { y -> BooleanArray(m.width) { x -> m[x, y] } }
     }
+    val gridSize = matrix.size
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = Color.White,
@@ -335,7 +321,7 @@ fun InviteQrPattern(
                         drawRect(
                             color = Color(0xFF1B2340),
                             topLeft = Offset(c * cell, r * cell),
-                            size = Size(cell * 0.94f, cell * 0.94f)
+                            size = Size(cell + 0.5f, cell + 0.5f)
                         )
                     }
                 }

@@ -85,6 +85,7 @@ class ReelEditState {
     /** D3c: time-span par filter (f) / effect (x) / transition (t). at/dur = output (reel) time. */
     val events = mutableStateListOf<EditEvent>()
     var evKind by mutableStateOf(TimelineFx.KIND_FILTER)
+        private set
     var evName by mutableStateOf(TimelineFx.FILTERS.first())
     var evDur by mutableFloatStateOf(1.5f)
     var selEvent by mutableIntStateOf(-1)

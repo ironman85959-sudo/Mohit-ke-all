@@ -786,6 +786,8 @@ fun SettingsScreen(
 
         AccountSecurityCard(modifier = Modifier.fillMaxWidth())
 
+        CallSettingsCard(modifier = Modifier.fillMaxWidth())
+
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.SportsEsports, contentDescription = null)

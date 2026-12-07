@@ -84,6 +84,12 @@ import com.example.R
 import com.example.data.model.FiltromUtils
 import com.example.data.model.PostItem
 import com.example.data.model.StoryItem
+import com.example.data.call.CallManager
+import kotlinx.coroutines.launch
+import com.example.data.call.LiveManager
+import com.example.ui.call.GoLiveBubble
+import com.example.ui.call.GoLiveDialog
+import com.example.ui.call.LiveBubble
 import com.example.data.model.UiState
 import com.example.data.model.UserProfile
 import com.example.ui.components.AvatarBadge
@@ -236,6 +242,13 @@ fun HomeFeedScreen(
             val groupedStories = allStories
                 .filter { it.userId !in blocked }
                 .groupBy { it.userId }
+            val liveCtx = androidx.compose.ui.platform.LocalContext.current
+            val liveScope = androidx.compose.runtime.rememberCoroutineScope()
+            val allLives by LiveManager.lives.collectAsStateWithLifecycle()
+            val livePeople by CallManager.people.collectAsStateWithLifecycle()
+            val liveNow = allLives.filter { LiveManager.fresh(it) && it.host != vm.currentUserId && it.host !in blocked }
+            var showGoLive by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showGoLive) GoLiveDialog(vm = vm, onDismiss = { showGoLive = false })
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -264,6 +277,14 @@ fun HomeFeedScreen(
                         Spacer(Modifier.height(4.dp))
                         Text("Your Story", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                item { GoLiveBubble(onClick = { showGoLive = true }) }
+                items(liveNow, key = { "live_${it.host}" }) { l ->
+                    LiveBubble(l, livePeople[l.host], onClick = {
+                        liveScope.launch {
+                            LiveManager.watch(l.host)?.let { android.widget.Toast.makeText(liveCtx, it, android.widget.Toast.LENGTH_SHORT).show() }
+                        }
+                    })
                 }
                 items(groupedStories.entries.toList(), key = { "story_ring_${it.key}" }) { (ownerId, ownerStories) ->
                     val first = ownerStories.first()

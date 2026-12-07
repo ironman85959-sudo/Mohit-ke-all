@@ -424,6 +424,16 @@ private fun FiltromMainScaffold(
         }
     }
 
+    // Batch E: calls + live
+    val callCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(vm.currentUserId) {
+        com.example.service.CallNotifications.ensureChannels(callCtx)
+        com.example.data.call.CallManager.attach(callCtx, vm.currentUserId)
+        com.example.data.call.LiveManager.attach(callCtx, vm.currentUserId)
+        if (com.example.service.CallPrefs.listenerOn(callCtx)) com.example.service.CallListenerService.start(callCtx)
+    }
+    com.example.ui.call.CallHost(vm)
+
     if (showStoryEditor) {
         StoryEditorDialog(vm = vm, onDismiss = { showStoryEditor = false })
     }

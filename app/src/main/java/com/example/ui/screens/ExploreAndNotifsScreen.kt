@@ -372,6 +372,9 @@ private fun NotifRowCard(
         "dm" -> "sent you a message"
         "collab_inv" -> "invited you to collaborate on a post"
         "mention" -> "mentioned you"
+        "mcall" -> "missed your call"
+        "glive" -> "is live now"
+        "gadd" -> "added you to a group"
         else -> "interacted with you"
     }
 

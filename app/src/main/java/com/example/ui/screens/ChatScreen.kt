@@ -90,6 +90,9 @@ import com.example.data.model.FiltromUtils
 import com.example.data.model.GroupChat
 import com.example.data.model.UiState
 import com.example.data.model.UserProfile
+import com.example.ui.call.activeCall
+import com.example.ui.call.rememberCallStarter
+import com.example.ui.call.rememberJoinCall
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FiltromNetworkOrDataImage
@@ -244,7 +247,7 @@ fun ChatScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(grp.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text("(${grp.members.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (grp.callActive) {
+                                    if (grp.activeCall() != null) {
                                         Surface(color = FiltromEmerald, shape = RoundedCornerShape(6.dp)) {
                                             Text("Live Call", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                         }
@@ -478,7 +481,7 @@ private fun DirectChatConversation(
     var showTtlMenu by remember { mutableStateOf(false) }
     var activeViewOnceUrl by remember { mutableStateOf<String?>(null) }
     var activeFullImg by remember { mutableStateOf<String?>(null) }
-    var activeCallType by remember { mutableStateOf<String?>(null) }
+    val startCall = rememberCallStarter()
 
     var isRecording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -594,10 +597,10 @@ private fun DirectChatConversation(
                             }
                         }
                     }
-                    IconButton(onClick = { activeCallType = "Audio" }) {
+                    IconButton(onClick = { startCall("audio", listOf(vm.currentUserId, peerUid), "", peer?.name ?: "Friend") }) {
                         Icon(Icons.Rounded.Call, contentDescription = "Audio call")
                     }
-                    IconButton(onClick = { activeCallType = "Video" }) {
+                    IconButton(onClick = { startCall("video", listOf(vm.currentUserId, peerUid), "", peer?.name ?: "Friend") }) {
                         Icon(Icons.Rounded.Videocam, contentDescription = "Video call")
                     }
                 }
@@ -829,13 +832,6 @@ private fun DirectChatConversation(
 
     activeFullImg?.let { FullImageDialog(imageUrl = it, onDismiss = { activeFullImg = null }) }
     activeViewOnceUrl?.let { FullImageDialog(imageUrl = it, onDismiss = { activeViewOnceUrl = null }) }
-    activeCallType?.let { callType ->
-        CallOverlayDialog(
-            title = peer?.name ?: "Friend",
-            kind = callType,
-            onHangUp = { activeCallType = null }
-        )
-    }
 }
 
 @Composable
@@ -903,7 +899,13 @@ private fun GroupConversationView(
 
     var textInput by remember { mutableStateOf("") }
     var showGroupInfo by remember { mutableStateOf(false) }
-    var activeCallKind by remember { mutableStateOf<String?>(null) }
+    val startCall = rememberCallStarter()
+    val joinCall = rememberJoinCall()
+    val liveCall = group.activeCall()
+    fun groupCall(kind: String) {
+        val c = liveCall
+        if (c != null) joinCall(c.first, c.second == "video") else startCall(kind, group.members, group.id, group.name)
+    }
     var activeFullImg by remember { mutableStateOf<String?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -927,21 +929,27 @@ private fun GroupConversationView(
                     }
                 }
                 Row {
-                    IconButton(onClick = {
-                        vm.toggleGroupCall(group, true, "Audio")
-                        activeCallKind = "Audio"
-                    }) {
+                    IconButton(onClick = { groupCall("audio") }) {
                         Icon(Icons.Rounded.Call, contentDescription = "Group audio call")
                     }
-                    IconButton(onClick = {
-                        vm.toggleGroupCall(group, true, "Video")
-                        activeCallKind = "Video"
-                    }) {
+                    IconButton(onClick = { groupCall("video") }) {
                         Icon(Icons.Rounded.Videocam, contentDescription = "Group video call")
                     }
                     IconButton(onClick = { showGroupInfo = true }) {
                         Icon(Icons.Rounded.Info, contentDescription = "Group settings")
                     }
+                }
+            }
+        }
+
+        if (liveCall != null) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Group ${liveCall.second} call is going on", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { groupCall(liveCall.second) }) { Text("Join") }
                 }
             }
         }
@@ -1088,69 +1096,5 @@ private fun GroupConversationView(
         )
     }
 
-    activeCallKind?.let { kind ->
-        CallOverlayDialog(
-            title = group.name,
-            kind = kind,
-            onHangUp = {
-                vm.toggleGroupCall(group, false, null)
-                activeCallKind = null
-            }
-        )
-    }
     activeFullImg?.let { FullImageDialog(imageUrl = it, onDismiss = { activeFullImg = null }) }
-}
-
-@Composable
-private fun CallOverlayDialog(
-    title: String,
-    kind: String,
-    onHangUp: () -> Unit
-) {
-    var muted by remember { mutableStateOf(false) }
-    var elapsedSec by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(1000)
-            elapsedSec++
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onHangUp,
-        title = { Text("$kind Call · $title") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(color = FiltromEmerald.copy(alpha = 0.2f), shape = CircleShape) {
-                    Icon(
-                        if (kind == "Video") Icons.Rounded.Videocam else Icons.Rounded.Call,
-                        contentDescription = null,
-                        tint = FiltromEmerald,
-                        modifier = Modifier.padding(20.dp).size(36.dp)
-                    )
-                }
-                Text(String.format(Locale.US, "%02d:%02d · Connected", elapsedSec / 60, elapsedSec % 60))
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { muted = !muted }) {
-                    Icon(if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (muted) "Unmute" else "Mute")
-                }
-                Button(
-                    onClick = onHangUp,
-                    colors = ButtonDefaults.buttonColors(containerColor = FiltromRed)
-                ) {
-                    Icon(Icons.Rounded.CallEnd, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("End")
-                }
-            }
-        }
-    )
 }

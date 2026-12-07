@@ -104,6 +104,32 @@ class FiltromViewModel(
         feedRepo.observeHighlights()
             .toUiStateFlow()
 
+    // ---- Admin storage (web jaisa): sirf admin gmail + verified email ----
+    val storageConfig = mediaRepo.config
+
+    fun isAdmin(): Boolean {
+        val u = FirebaseAuth.getInstance().currentUser
+        return u?.isEmailVerified == true &&
+            u.email?.trim()?.lowercase() == "kuttabhai1222@gmail.com"
+    }
+
+    fun saveSupabaseProjects(list: List<MediaUploadRepository.SupaProject>, active: Int) {
+        if (!isAdmin()) return
+        viewModelScope.launch { runCatching { mediaRepo.saveSupabase(list, active) } }
+    }
+
+    fun saveSoundsUrl(url: String) {
+        if (!isAdmin()) return
+        viewModelScope.launch { runCatching { mediaRepo.saveSoundsUrl(url) } }
+    }
+
+    suspend fun loadSounds(): List<MediaUploadRepository.SoundItem> = mediaRepo.loadSounds()
+
+    fun saveCloudinaryAccounts(list: List<MediaUploadRepository.CldAccount>, active: Int) {
+        if (!isAdmin()) return
+        viewModelScope.launch { runCatching { mediaRepo.saveCloudinary(list, active) } }
+    }
+
     val reelsState: StateFlow<UiState<List<ReelItem>>> =
         feedRepo.observeReels()
             .toUiStateFlow()
@@ -662,7 +688,8 @@ class FiltromViewModel(
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        onDone: () -> Unit
+        onDone: () -> Unit,
+        soundUrl: String? = null
     ) {
         val me = currentProfile() ?: return
         if (caption.isNotBlank() && !checkSafety(caption)) return
@@ -674,7 +701,7 @@ class FiltromViewModel(
                 return@launch
             }
             val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
-            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, null)
+            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
                 .onSuccess {
                     emitToast("Reel published!")
                     onDone()

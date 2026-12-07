@@ -21,7 +21,9 @@ import kotlin.math.sin
 object TransitionMath {
     val NAMES = listOf(
         "None", "Fade", "Zoom", "Slide", "Slide up", "Flash", "Blur", "Spin",
-        "Zoom out", "Pop", "Drop", "Rotate", "Slide left", "Shake", "Glitch"
+        "Zoom out", "Pop", "Drop", "Rotate", "Slide left", "Shake", "Glitch",
+        "Whip", "Bounce", "Swirl", "Dip white", "Slide down", "Zoom blur", "Spin zoom",
+        "Shutter", "Dolly", "Roll", "Jump", "Elastic", "Fade black"
     )
 
     class TP(
@@ -64,6 +66,19 @@ object TransitionMath {
                 p.w = e * 0.35f
                 p.a = 0.5f + 0.5f * q
             }
+            "Whip" -> { p.x = sd * 1.1f; p.b = e * 10f; p.a = 0.5f + 0.5f * q }
+            "Bounce" -> { p.y = sd * 0.5f * Math.abs(Math.cos((e * 6f).toDouble()).toFloat()); p.a = q }
+            "Swirl" -> { p.r = sd * 180f; p.s = 0.4f + 0.6f * q; p.a = q }
+            "Dip white" -> { p.w = e; p.a = 0.3f + 0.7f * q }
+            "Slide down" -> p.y = -sd
+            "Zoom blur" -> { p.s = 1f + e * 0.8f; p.b = e * 16f; p.a = q }
+            "Spin zoom" -> { p.r = sd * 360f; p.s = 0.3f + 0.7f * q; p.a = q }
+            "Shutter" -> { p.w = e * (floor(t * 20f).toInt() % 2); p.a = 0.4f + 0.6f * q }
+            "Dolly" -> { p.s = 1f + e * 1.5f; p.a = q }
+            "Roll" -> { p.r = sd * 45f; p.x = sd * 0.5f; p.a = q }
+            "Jump" -> { p.y = sd * 0.1f; p.a = 0.2f + 0.8f * q }
+            "Elastic" -> { p.s = 1f + sin(e * 12f) * 0.12f * e; p.a = 0.5f + 0.5f * q }
+            "Fade black" -> p.a = q * q
         }
         return p
     }

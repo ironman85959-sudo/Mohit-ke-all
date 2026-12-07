@@ -15,13 +15,9 @@ import androidx.media3.common.audio.SpeedChangingAudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
-import androidx.media3.effect.Contrast
-import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
-import androidx.media3.effect.RgbAdjustment
-import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
@@ -62,7 +58,13 @@ class ReelExporter(private val context: Context) {
         val reverse: Boolean = false,
         val adjust: EditAdjust = EditAdjust(),
         val chroma: ChromaSettings = ChromaSettings(),
-        val vkf: List<VKey> = emptyList()
+        val vkf: List<VKey> = emptyList(),
+        // D3c: time-span filter/effect/transition (output time)
+        val events: List<EditEvent> = emptyList(),
+        // D3d: library sound mix
+        val soundUrl: String? = null,
+        val soundOffset: Float = 0f,
+        val keepAudio: Boolean = true
     )
 
     companion object {
@@ -76,15 +78,19 @@ class ReelExporter(private val context: Context) {
         val temps = mutableListOf<File>()
         return try {
             val total = ReelEditMath.segmentsLength(req.segments)
+            val soundSeq = req.soundUrl?.let { u ->
+                val f = downloadSound(u, temps)
+                soundSequence(f, safeOffset(f, req.soundOffset))
+            }
             if (!req.reverse) {
-                val comp = withContext(Dispatchers.Default) { buildForward(req, true, total, temps) }
+                val comp = withContext(Dispatchers.Default) { buildForward(req, true, total, temps, soundSeq) }
                 runTransformer(comp, out, false, onProgress)
             } else {
                 val fwd = File(context.cacheDir, "reel_fwd_$stamp.mp4")
                 temps.add(fwd)
-                val comp1 = withContext(Dispatchers.Default) { buildForward(req, false, total, temps) }
+                val comp1 = withContext(Dispatchers.Default) { buildForward(req, false, total, temps, null) }
                 runTransformer(comp1, fwd, true) { onProgress(it / 2) }
-                val rev = withContext(Dispatchers.Default) { buildReverse(req, fwd, total) }
+                val rev = withContext(Dispatchers.Default) { buildReverse(req, fwd, total, soundSeq) }
                 try {
                     runTransformer(rev.composition, out, false) { onProgress(50 + it / 2) }
                 } finally {
@@ -157,7 +163,7 @@ class ReelExporter(private val context: Context) {
         }
     }
 
-    private fun clipItem(src: Uri, c: Segment.Clip): EditedMediaItem {
+    private fun clipItem(src: Uri, c: Segment.Clip, keepAudio: Boolean): EditedMediaItem {
         val clip = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs((c.a * 1000f).toLong())
             .setEndPositionMs((c.b * 1000f).toLong())
@@ -169,10 +175,13 @@ class ReelExporter(private val context: Context) {
         val audio = mutableListOf<AudioProcessor>()
         val video = mutableListOf<Effect>()
         if (c.rate != 1f) {
-            audio.add(SpeedChangingAudioProcessor(constantSpeed(c.rate)))
+            if (keepAudio) audio.add(SpeedChangingAudioProcessor(constantSpeed(c.rate)))
             video.add(SpeedChangeEffect(c.rate))
         }
-        return EditedMediaItem.Builder(mediaItem).setEffects(Effects(audio, video)).build()
+        return EditedMediaItem.Builder(mediaItem)
+            .setRemoveAudio(!keepAudio)
+            .setEffects(Effects(audio, video))
+            .build()
     }
 
     /** Source video ka ek frame nikal kar image item banata hai (d seconds tak ruka rehta hai). */
@@ -202,7 +211,10 @@ class ReelExporter(private val context: Context) {
     /** Transition + text/watermark/drawing overlays. Final pass me sabse aakhir me lagte hain. */
     private fun finalEffects(req: Request, total: Float): List<Effect> {
         val fx = mutableListOf<Effect>()
-        if (req.transition != "None") fx.add(TransitionEffect(req.transition, total))
+        val evs = TimelineFx.cleanEvents(req.events, total)
+        if (TimelineFxEffect.needed(req.filterName, req.transition, evs)) {
+            fx.add(TimelineFxEffect(req.filterName, req.transition, evs, total))
+        }
         val hidden = Bitmap.createBitmap(OUT_W, OUT_H, Bitmap.Config.ARGB_8888)
         var batch = mutableListOf<TextureOverlay>()
         fun flush() {
@@ -231,12 +243,13 @@ class ReelExporter(private val context: Context) {
         req: Request,
         withFinalFx: Boolean,
         total: Float,
-        temps: MutableList<File>
+        temps: MutableList<File>,
+        sound: EditedMediaItemSequence?
     ): Composition {
         require(req.segments.isNotEmpty()) { "Koi part bacha nahi, export nahi ho sakta." }
         val items = req.segments.map { seg ->
             when (seg) {
-                is Segment.Clip -> clipItem(req.sourceUri, seg)
+                is Segment.Clip -> clipItem(req.sourceUri, seg, req.keepAudio)
                 is Segment.Freeze -> freezeItem(req.sourceUri, seg, temps)
             }
         }
@@ -249,7 +262,6 @@ class ReelExporter(private val context: Context) {
             )
         )
         if (req.chroma.enabled) videoFx.add(ChromaKeyEffect(req.chroma))
-        videoFx.addAll(filterEffects(req.filterName))
         if (!req.adjust.isDefault || req.vkf.isNotEmpty()) {
             val keys = req.vkf.sortedBy { it.t }
             val base = req.adjust
@@ -259,7 +271,8 @@ class ReelExporter(private val context: Context) {
         }
         if (withFinalFx) videoFx.addAll(finalEffects(req, total))
 
-        return Composition.Builder(sequence)
+        val builder = if (sound != null) Composition.Builder(sequence, sound) else Composition.Builder(sequence)
+        return builder
             .setEffects(Effects(emptyList<AudioProcessor>(), videoFx))
             .build()
     }
@@ -267,16 +280,26 @@ class ReelExporter(private val context: Context) {
     private class Built(val composition: Composition, val cleanup: () -> Unit)
 
     /** Pass 2: forward file ko ulta karo (video frames overlay se, audio ReverseAudioProcessor se). */
-    private fun buildReverse(req: Request, forward: File, total: Float): Built {
-        val base = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(forward))).build()
+    private fun buildReverse(
+        req: Request,
+        forward: File,
+        total: Float,
+        sound: EditedMediaItemSequence?
+    ): Built {
+        // ReverseAudioProcessor item par lagta hai (composition par nahi), taaki library sound ulta na ho
+        val itemAudio = if (req.keepAudio) listOf<AudioProcessor>(ReverseAudioProcessor()) else emptyList()
+        val base = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(forward)))
+            .setRemoveAudio(!req.keepAudio)
+            .setEffects(Effects(itemAudio, emptyList<Effect>()))
+            .build()
         val sequence = EditedMediaItemSequence.Builder(base).build()
         val overlay = ReverseFrameOverlay(forward, total, OUT_W, OUT_H)
         val videoFx = mutableListOf<Effect>()
         videoFx.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
         videoFx.addAll(finalEffects(req, total))
-        val audioFx = listOf<AudioProcessor>(ReverseAudioProcessor())
-        val comp = Composition.Builder(sequence)
-            .setEffects(Effects(audioFx, videoFx))
+        val builder = if (sound != null) Composition.Builder(sequence, sound) else Composition.Builder(sequence)
+        val comp = builder
+            .setEffects(Effects(emptyList<AudioProcessor>(), videoFx))
             .build()
         return Built(comp) { overlay.release() }
     }
@@ -286,25 +309,46 @@ class ReelExporter(private val context: Context) {
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
     }
 
-    /** Studio ke filter chips ka asli GL version. */
-    private fun filterEffects(name: String): List<Effect> = when (name) {
-        "Mono" -> listOf(RgbFilter.createGrayscaleFilter())
-        "Warm" -> listOf(RgbAdjustment.Builder().setRedScale(1.12f).setBlueScale(0.9f).build())
-        "Cool" -> listOf(RgbAdjustment.Builder().setRedScale(0.92f).setBlueScale(1.12f).build())
-        "Vintage" -> listOf(
-            RgbAdjustment.Builder().setRedScale(1.08f).setBlueScale(0.88f).build(),
-            HslAdjustment.Builder().adjustSaturation(-30f).build(),
-            Contrast(-0.1f)
-        )
-        "Vivid" -> listOf(
-            HslAdjustment.Builder().adjustSaturation(45f).build(),
-            Contrast(0.1f)
-        )
-        "Neon" -> listOf(
-            HslAdjustment.Builder().adjustSaturation(55f).build(),
-            Contrast(0.25f)
-        )
-        else -> emptyList()
+    /** Library sound: alag audio-only sequence, video ki lambai tak loop hoti hai. */
+    private fun soundSequence(file: File, offsetSec: Float): EditedMediaItemSequence {
+        val clip = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs((offsetSec * 1000f).toLong())
+            .build()
+        val mi = MediaItem.Builder()
+            .setUri(Uri.fromFile(file))
+            .setClippingConfiguration(clip)
+            .build()
+        val item = EditedMediaItem.Builder(mi).setRemoveVideo(true).build()
+        return EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
+    }
+
+    private suspend fun downloadSound(url: String, temps: MutableList<File>): File = withContext(Dispatchers.IO) {
+        val ext = url.substringBefore('?').substringAfterLast('.', "mp3").lowercase()
+            .takeIf { it in setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "mp4") } ?: "mp3"
+        val f = File(context.cacheDir, "reel_snd_${System.nanoTime()}.$ext")
+        temps.add(f)
+        val conn = java.net.URL(url).openConnection().apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+        }
+        conn.getInputStream().use { input -> f.outputStream().use { out -> input.copyTo(out) } }
+        if (f.length() < 1024L) throw IllegalStateException("Sound file download nahi hui.")
+        f
+    }
+
+    /** Offset sound ki lambai se bada ho to 0 par le aao. */
+    private fun safeOffset(f: File, offset: Float): Float {
+        if (offset <= 0f) return 0f
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(f.absolutePath)
+            val d = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000f
+            if (d <= 0f || offset >= d - 0.5f) 0f else offset
+        } catch (_: Throwable) {
+            0f
+        } finally {
+            runCatching { r.release() }
+        }
     }
 
     /** Poore frame jitna bitmap, sirf [startSec, endSec) me dikhta hai (output/composition time). */

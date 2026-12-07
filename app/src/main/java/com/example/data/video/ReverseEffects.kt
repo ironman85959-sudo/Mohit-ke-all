@@ -47,8 +47,9 @@ internal class ReverseFrameOverlay(
         return current
     }
 
-    fun release() {
+    override fun release() {
         runCatching { retriever.release() }
+        super.release()
     }
 }
 

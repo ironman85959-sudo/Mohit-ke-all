@@ -3,7 +3,7 @@ package com.example.data.video
 import android.content.Context
 import android.opengl.GLES20
 import androidx.media3.common.VideoFrameProcessingException
-import androidx.media3.common.util.GlException
+import androidx.media3.common.util.GlUtil.GlException
 import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.Size

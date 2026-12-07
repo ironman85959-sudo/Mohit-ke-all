@@ -437,6 +437,42 @@ private fun DirectChatConversation(
     }
 
     var textInput by remember { mutableStateOf("") }
+
+    // Typing indicator (web jaisa: chats/{id}.typing.{uid})
+    var lastTypingSent by remember { mutableStateOf(0L) }
+    LaunchedEffect(textInput) {
+        if (textInput.isBlank()) {
+            if (lastTypingSent != 0L) {
+                vm.setTyping(chatId, false)
+                lastTypingSent = 0L
+            }
+        } else {
+            val now = System.currentTimeMillis()
+            if (now - lastTypingSent > 2500L) {
+                vm.setTyping(chatId, true)
+                lastTypingSent = now
+            }
+            kotlinx.coroutines.delay(4000L)
+            vm.setTyping(chatId, false)
+            lastTypingSent = 0L
+        }
+    }
+    DisposableEffect(chatId) { onDispose { vm.setTyping(chatId, false) } }
+
+    val peerTypingStamp = chatThread?.let { t ->
+        ((t.typing[peerUid] ?: t.typingState[peerUid]) as? Number)?.toLong() ?: 0L
+    } ?: 0L
+    var peerTyping by remember { mutableStateOf(false) }
+    LaunchedEffect(peerTypingStamp) {
+        if (peerTypingStamp == 0L) {
+            peerTyping = false
+        } else {
+            peerTyping = true
+            kotlinx.coroutines.delay(6000L)
+            peerTyping = false
+        }
+    }
+
     var viewOnce by remember { mutableStateOf(false) }
     var replyTarget by remember { mutableStateOf<DirectMessage?>(null) }
     var showTtlMenu by remember { mutableStateOf(false) }
@@ -529,12 +565,13 @@ private fun DirectChatConversation(
                             val online = peer?.lastSeen?.let { System.currentTimeMillis() - it.toDate().time < 300_000L } == true
                             Text(
                                 text = when {
+                                    peerTyping -> "typing…"
                                     currentTtl > 0 -> "Disappearing (${currentTtl}s)"
                                     online -> "Active now"
                                     else -> "Direct Chat"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (online) FiltromEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (online || peerTyping) FiltromEmerald else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

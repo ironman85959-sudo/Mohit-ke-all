@@ -94,6 +94,20 @@ fun ExploreScreen(
         .sortedByDescending { it.likes.size + it.commentsCount * 2 }
         .take(15)
 
+    // Trending hashtags: pichle 7 din ke posts + reels ke captions se
+    val trendingTags = remember(posts, reels) {
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+        val re = Regex("#([\\p{L}\\p{N}_]{2,30})")
+        val counts = HashMap<String, Int>()
+        fun scan(text: String, at: Long?) {
+            if (at != null && at < cutoff) return
+            re.findAll(text).forEach { counts.merge("#" + it.groupValues[1].lowercase(), 1, Int::plus) }
+        }
+        posts.forEach { scan(it.text, it.createdAt?.toDate()?.time) }
+        reels.forEach { scan(it.caption, it.createdAt?.toDate()?.time) }
+        counts.entries.sortedByDescending { it.value }.take(10).map { it.key to it.value }
+    }
+
     val matchingReels = reels
         .filter { it.userId !in blocked }
         .filter { r ->
@@ -127,6 +141,21 @@ fun ExploreScreen(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().testTag("explore_search_input")
             )
+        }
+
+        if (trendingTags.isNotEmpty()) {
+            item {
+                Text("Trending hashtags", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(trendingTags) { (tag, n) ->
+                        FilterChip(
+                            selected = query == tag,
+                            onClick = { query = tag },
+                            label = { Text("$tag · $n") }
+                        )
+                    }
+                }
+            }
         }
 
         if (localPrefs.recentSearches.isNotEmpty()) {
@@ -342,6 +371,7 @@ private fun NotifRowCard(
         "support" -> "supported your dream"
         "dm" -> "sent you a message"
         "collab_inv" -> "invited you to collaborate on a post"
+        "mention" -> "mentioned you"
         else -> "interacted with you"
     }
 

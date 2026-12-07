@@ -318,7 +318,20 @@ fun ReelsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { activeShareReel = null }) { Text("Close") } }
+            confirmButton = {
+                val shareCtx = androidx.compose.ui.platform.LocalContext.current
+                Row {
+                    TextButton(onClick = {
+                        com.example.util.AppLinks.shareText(
+                            shareCtx,
+                            "Watch @${reel.authorName}'s reel on Filtrom: ${com.example.util.AppLinks.userLink(reel.userId)}",
+                            "Share reel"
+                        )
+                        activeShareReel = null
+                    }) { Text("Share link") }
+                    TextButton(onClick = { activeShareReel = null }) { Text("Close") }
+                }
+            }
         )
     }
 }

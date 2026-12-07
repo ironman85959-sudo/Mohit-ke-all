@@ -174,6 +174,34 @@ private fun FiltromMainScaffold(
         showGames = false
     }
 
+    // Deep links: ?user=ID / ?post=ID / filtrom://user/ID
+    val pendingLink by com.example.util.AppLinks.pending.collectAsStateWithLifecycle()
+    val linkPostsState by vm.postsState.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingLink, linkPostsState) {
+        when (val t = pendingLink) {
+            is com.example.util.AppLinks.Target.User -> {
+                clearOverlays()
+                if (t.id == vm.currentUserId) selectedTab = 5 else otherProfileUid = t.id
+                com.example.util.AppLinks.consume()
+            }
+            is com.example.util.AppLinks.Target.Post -> {
+                val loaded = linkPostsState as? UiState.Success
+                if (loaded != null) {
+                    val post = loaded.data.firstOrNull { it.id == t.id }
+                    clearOverlays()
+                    if (post == null) {
+                        vm.emitToast("Post not found.")
+                    } else {
+                        vm.emitToast("Opening @${post.authorName}'s profile")
+                        if (post.userId == vm.currentUserId) selectedTab = 5 else otherProfileUid = post.userId
+                    }
+                    com.example.util.AppLinks.consume()
+                }
+            }
+            null -> Unit
+        }
+    }
+
     if (showNotifs) {
         BackHandler { showNotifs = false }
     }

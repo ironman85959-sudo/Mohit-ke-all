@@ -566,7 +566,7 @@ fun ProfileScreen(
     if (showInviteDialog) {
         val context = LocalContext.current
         val clipboard = LocalClipboardManager.current
-        val inviteLink = "https://filtrom.app/u/${profile.name}?uid=${profile.userId}"
+        val inviteLink = com.example.util.AppLinks.userLink(profile.userId)
         AlertDialog(
             onDismissRequest = { showInviteDialog = false },
             title = { Text("Invite to Filtrom") },

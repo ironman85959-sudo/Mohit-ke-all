@@ -777,7 +777,20 @@ fun HomeFeedScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { activeSharePost = null }) { Text("Cancel") } }
+            confirmButton = {
+                val shareCtx = androidx.compose.ui.platform.LocalContext.current
+                Row {
+                    TextButton(onClick = {
+                        com.example.util.AppLinks.shareText(
+                            shareCtx,
+                            "Check out @${post.authorName}'s post on Filtrom: ${com.example.util.AppLinks.postLink(post.id)}",
+                            "Share post"
+                        )
+                        activeSharePost = null
+                    }) { Text("Share link") }
+                    TextButton(onClick = { activeSharePost = null }) { Text("Cancel") }
+                }
+            }
         )
     }
 

@@ -61,6 +61,7 @@ import com.example.data.video.LayerKind
 import com.example.data.video.LayerRenderer
 import com.example.data.video.ReelEditMath
 import com.example.data.video.Segment
+import com.example.data.video.TimelineFx
 import com.example.data.video.TransitionMath
 import com.example.ui.theme.FiltromAmber
 
@@ -81,15 +82,19 @@ class ReelEditState {
     var transition by mutableStateOf("None")
     var adjust by mutableStateOf(EditAdjust())
     var chroma by mutableStateOf(ChromaSettings())
-    /** Template ke effects (Shake, Glitch...). Render D3c me aayega, abhi sirf yaad rakhte hain. */
+    /** D3c: time-span par filter (f) / effect (x) / transition (t). at/dur = output (reel) time. */
     val events = mutableStateListOf<EditEvent>()
+    var evKind by mutableStateOf(TimelineFx.KIND_FILTER)
+    var evName by mutableStateOf(TimelineFx.FILTERS.first())
+    var evDur by mutableFloatStateOf(1.5f)
+    var selEvent by mutableIntStateOf(-1)
     var templateName by mutableStateOf("")
     // D3b: keyframes (time = output/reel time)
     val vkf = mutableStateListOf<VKey>()
     var selVKey by mutableIntStateOf(0)
     var selLKey by mutableIntStateOf(0)
     var moveVideo by mutableStateOf(false)
-    private var nextId = 1L
+    var nextId = 1L
 
     fun reset(duration: Float) {
         durationSec = duration
@@ -107,6 +112,7 @@ class ReelEditState {
         adjust = EditAdjust()
         chroma = ChromaSettings()
         events.clear()
+        selEvent = -1
         templateName = ""
         vkf.clear()
         selVKey = 0
@@ -220,6 +226,47 @@ class ReelEditState {
         )
     }
 
+    // ---- D3c: effects timeline ----
+    fun setEvKind(k: String) {
+        evKind = k
+        evName = TimelineFx.namesFor(k).first()
+        selEvent = -1
+    }
+
+    fun addEvent(): String? {
+        val len = outputLength()
+        if (len <= 0f) return "Pehle video chuno."
+        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        val d = if (evKind == TimelineFx.KIND_TRANS) 0.8f else evDur
+        events.add(EditEvent(evKind, evName, minOf(t, maxOf(0f, len - 0.1f)), d))
+        selEvent = events.lastIndex
+        return null
+    }
+
+    /** Har kept part ke shuru par chuna hua filter/effect/transition (web eas). */
+    fun addEventAtEverySplit(): String? {
+        val kept = keptParts()
+        if (kept.size < 2) return "Pehle video ko split karo (✂), phir ye try karo."
+        var n = 0
+        for ((idx, p) in kept.withIndex()) {
+            if (evKind == TimelineFx.KIND_TRANS && idx == 0) continue
+            val at = ReelEditMath.toOutputTime(parts.toList(), trimStart, trimEnd, p.a, freezes.toList()) ?: continue
+            val partLen = (p.b - p.a) / p.rate
+            val d = if (evKind == TimelineFx.KIND_TRANS) 0.8f else minOf(evDur, partLen)
+            events.add(EditEvent(evKind, evName, at, d))
+            n++
+        }
+        return if (n == 0) "Koi jagah nahi mili." else null
+    }
+
+    fun shiftEvents(dt: Float) {
+        val len = outputLength()
+        for (i in events.indices) {
+            val e = events[i]
+            events[i] = e.copy(at = (e.at + dt).coerceIn(0f, maxOf(0f, len - 0.2f)))
+        }
+    }
+
     /** Template: transition + adjust + effects set karta hai. Filter ka naam studio khud set karta hai. */
     fun applyTemplate(t: EditTemplate) {
         transition = t.transition
@@ -260,6 +307,7 @@ class ReelEditState {
                 transition != "None" ||
                 !adjust.isDefault ||
                 chroma.enabled ||
+                events.isNotEmpty() ||
                 vkf.isNotEmpty()
             )
 
@@ -539,13 +587,101 @@ fun ReelEditorPanel(
                 )
             }
         }
-        if (state.events.isNotEmpty()) {
-            Text(
-                "Is template ke ${state.events.size} effects (Shake, Glitch...) save hain, export me Effects batch (D3c) ke baad judenge.",
-                color = Color.LightGray,
-                style = MaterialTheme.typography.labelSmall
-            )
+        // D3c: Effects timeline
+        Text("Effects timeline (kisi time-span par filter / effect / transition)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            listOf(
+                TimelineFx.KIND_FILTER to "🎨 Filter",
+                TimelineFx.KIND_EFFECT to "✨ Effect",
+                TimelineFx.KIND_TRANS to "🔀 Transition"
+            ).forEach { (k, label) ->
+                FilterChip(selected = state.evKind == k, onClick = { state.setEvKind(k) }, label = { Text(label) })
+            }
         }
+        val selEv = state.events.getOrNull(state.selEvent)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            TimelineFx.namesFor(state.evKind).forEach { n ->
+                FilterChip(
+                    selected = (if (selEv != null && selEv.kind == state.evKind) selEv.name else state.evName) == n,
+                    onClick = {
+                        state.evName = n
+                        // koi span chuna ho aur usi kind ka ho to uska naam badal do (web jaisa)
+                        val si = state.selEvent
+                        val cur = state.events.getOrNull(si)
+                        if (cur != null && cur.kind == state.evKind) state.events[si] = cur.copy(name = n)
+                    },
+                    label = { Text(n) }
+                )
+            }
+        }
+        if (state.evKind != TimelineFx.KIND_TRANS) {
+            LabeledSlider("Length", state.evDur, 0.3f..5f) { v -> state.evDur = v }
+        } else {
+            Text("Transition 0.8s ka hota hai.", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            OutlinedButton(onClick = { state.addEvent()?.let(toast) }) { Text("+ Playhead par") }
+            OutlinedButton(onClick = { state.addEventAtEverySplit()?.let(toast) }) { Text("+ Har split par") }
+        }
+        if (state.events.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                state.events.forEachIndexed { i, e ->
+                    FilterChip(
+                        selected = i == state.selEvent,
+                        onClick = {
+                            state.selEvent = if (i == state.selEvent) -1 else i
+                            if (state.selEvent >= 0) {
+                                state.evKind = e.kind
+                                state.evName = e.name
+                                ReelEditMath.toSourceTime(state.segments(), e.at)?.let { src ->
+                                    state.playhead = src
+                                    onSeek(src)
+                                }
+                            }
+                        },
+                        label = { Text("${TimelineFx.kindIcon(e.kind)} ${e.name} ${"%.1f".format(e.at)}s") }
+                    )
+                }
+            }
+            if (selEv != null) {
+                val hi = maxOf(outLen, 0.5f)
+                LabeledSlider("Start", selEv.at, 0f..hi) { v ->
+                    state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(at = v) }
+                }
+                LabeledSlider("Length", selEv.dur, 0.2f..maxOf(5f, hi)) { v ->
+                    state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(dur = v) }
+                }
+                TextButton(onClick = {
+                    state.events.removeAt(state.selEvent)
+                    state.selEvent = -1
+                }) { Text("🗑 Ye span hatao") }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                OutlinedButton(onClick = { state.shiftEvents(-0.5f) }) { Text("◀ -0.5s") }
+                OutlinedButton(onClick = { state.shiftEvents(0.5f) }) { Text("+0.5s ▶") }
+                OutlinedButton(onClick = { state.events.clear(); state.selEvent = -1 }) { Text("✕ Sab hatao") }
+            }
+        }
+        Text(
+            "Effects timeline ka asar sirf export ke baad dikhega (preview me nahi).",
+            color = Color.LightGray,
+            style = MaterialTheme.typography.labelSmall
+        )
 
         // Adjust
         Text("Adjust", color = Color.White, style = MaterialTheme.typography.labelLarge)

@@ -64,6 +64,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,6 +105,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.PathEffect
+import com.example.data.video.CssFilter
 import com.example.data.video.Keyframes
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -588,6 +590,11 @@ fun ReelStudioDialog(
     var soundUrl by remember { mutableStateOf(presetSoundUrl) }
     var speedLabel by remember { mutableStateOf("1.0x") }
     var trimEndSec by remember { mutableFloatStateOf(30f) }
+    // D3d: sound offset, original audio, cover frame, draft restore
+    var soundOffset by remember { mutableFloatStateOf(0f) }
+    var keepAudio by remember { mutableStateOf(true) }
+    var thumbSec by remember { mutableFloatStateOf(0f) }
+    var pendingDraft by remember { mutableStateOf<ReelDraftStore.Draft?>(null) }
 
     // D1: asli video edit (Media3)
     val editState = remember { ReelEditState() }
@@ -628,6 +635,24 @@ fun ReelStudioDialog(
         }
     }
 
+    suspend fun restoreDraft(d: ReelDraftStore.Draft) {
+        val ex = withContext(Dispatchers.Default) {
+            val json = draftStore.readState(d.id) ?: return@withContext null
+            ReelEditSerializer.restore(editState, json) { lid ->
+                runCatching { BitmapFactory.decodeFile(draftStore.layerFile(d.id, lid).absolutePath) }.getOrNull()
+            }
+        } ?: return
+        soundOffset = ex.soundOffset
+        keepAudio = ex.keepAudio
+        thumbSec = ex.thumbSec
+        drawPaths.clear()
+        val w = previewSize.width.toFloat()
+        val h = previewSize.height.toFloat()
+        if (w > 0f && h > 0f) {
+            ex.strokes.forEach { st -> drawPaths.add(st.map { Offset(it.first * w, it.second * h) }) }
+        }
+    }
+
     LaunchedEffect(videoUri) {
         val uri = videoUri
         if (uri == null) {
@@ -645,9 +670,16 @@ fun ReelStudioDialog(
                 }.getOrDefault(0f)
             }
             editState.reset(d)
-            // purani global speed chip (draft se) sab parts par lagao
-            val sp = speedLabel.removeSuffix("x").toFloatOrNull() ?: 1f
-            if (sp != 1f) editState.setAllRates(sp)
+            val pd = pendingDraft
+            pendingDraft = null
+            if (pd != null && pd.hasState) {
+                restoreDraft(pd)
+            } else {
+                thumbSec = 0f
+                // purani global speed chip (draft se) sab parts par lagao
+                val sp = speedLabel.removeSuffix("x").toFloatOrNull() ?: 1f
+                if (sp != 1f) editState.setAllRates(sp)
+            }
         }
     }
 
@@ -679,6 +711,47 @@ fun ReelStudioDialog(
                     }
                 }
             }
+        }
+    }
+
+    // D3d: video ki original awaaz on/off (preview)
+    LaunchedEffect(playerRef, keepAudio) {
+        val v = if (keepAudio) 1f else 0f
+        runCatching { playerRef?.setVolume(v, v) }
+    }
+
+    // D3d: library sound ka preview, video ke saath chalti/rukti hai, offset se loop
+    LaunchedEffect(soundUrl) {
+        val url = soundUrl ?: return@LaunchedEffect
+        val sp = MediaPlayer()
+        try {
+            withContext(Dispatchers.IO) {
+                sp.setDataSource(url)
+                sp.prepare()
+            }
+            sp.isLooping = true
+            var lastOffset = soundOffset
+            var lastPos = 0f
+            sp.seekTo((soundOffset * 1000f).toInt())
+            while (true) {
+                delay(150)
+                val vv = videoViewRef
+                val playing = vv?.isPlaying == true
+                val pos = (vv?.currentPosition ?: 0) / 1000f
+                if (soundOffset != lastOffset || pos < lastPos - 0.5f) {
+                    lastOffset = soundOffset
+                    sp.seekTo((soundOffset * 1000f).toInt())
+                }
+                lastPos = pos
+                if (playing && !sp.isPlaying) sp.start()
+                if (!playing && sp.isPlaying) sp.pause()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // sound preview na chale to bhi export chalega
+        } finally {
+            runCatching { sp.release() }
         }
     }
 
@@ -919,7 +992,7 @@ fun ReelStudioDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
-                    listOf("Normal", "Warm", "Cool", "Vintage", "Vivid", "Neon", "Mono").forEach { f ->
+                    CssFilter.NAMES.forEach { f ->
                         FilterChip(selected = filterName == f, onClick = { filterName = f }, label = { Text(f) })
                     }
                 }
@@ -978,6 +1051,37 @@ fun ReelStudioDialog(
                     }
                 }
 
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Video ki original awaaz rakho", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(8.dp))
+                    Switch(checked = keepAudio, onCheckedChange = { keepAudio = it })
+                }
+                if (soundUrl != null) {
+                    Text(
+                        "Sound start ${"%.1f".format(soundOffset)}s · video ke neeche loop hoti hai, export me mix hogi",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Slider(
+                        value = soundOffset.coerceIn(0f, 60f),
+                        onValueChange = { soundOffset = it },
+                        valueRange = 0f..60f
+                    )
+                }
+                if (videoUri != null) {
+                    val coverMax = maxOf(editState.outputLength(), 0.5f)
+                    Text(
+                        "Cover frame ${"%.1f".format(thumbSec.coerceIn(0f, coverMax))}s (reel ka thumbnail)",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Slider(
+                        value = thumbSec.coerceIn(0f, coverMax),
+                        onValueChange = { thumbSec = it },
+                        valueRange = 0f..coverMax
+                    )
+                }
+
                 OutlinedTextField(
                     value = overlayText,
                     onValueChange = { overlayText = it },
@@ -1001,13 +1105,22 @@ fun ReelStudioDialog(
                             vm.emitToast("Please record or pick a video first.")
                             return@OutlinedButton
                         }
+                        val szD = previewSize
+                        val strokesD = drawPaths.toList().map { st ->
+                            st.map { o -> (o.x / szD.width.coerceAtLeast(1)) to (o.y / szD.height.coerceAtLeast(1)) }
+                        }
+                        val stateJson = ReelEditSerializer.toJson(
+                            editState, StudioExtras(soundOffset, keepAudio, thumbSec, strokesD)
+                        )
+                        val layerBmps = ReelEditSerializer.layerBitmaps(editState)
                         studioScope.launch {
                             val res = withContext(Dispatchers.IO) {
                                 runCatching {
                                     draftStore.save(
                                         uri, draftId, caption, filterName, overlayText,
                                         soundName, soundUrl, speedLabel,
-                                        if (editState.durationSec > 0f) editState.trimEnd else trimEndSec
+                                        if (editState.durationSec > 0f) editState.trimEnd else trimEndSec,
+                                        stateJson, layerBmps
                                     )
                                 }
                             }
@@ -1035,7 +1148,18 @@ fun ReelStudioDialog(
                                     selected = draftId == d.id,
                                     onClick = {
                                         draftId = d.id
-                                        videoUri = Uri.fromFile(java.io.File(d.videoPath))
+                                        val newUri = Uri.fromFile(java.io.File(d.videoPath))
+                                        if (d.hasState) {
+                                            if (videoUri == newUri && editState.durationSec > 0f) {
+                                                studioScope.launch {
+                                                    editState.reset(editState.durationSec)
+                                                    restoreDraft(d)
+                                                }
+                                            } else {
+                                                pendingDraft = d
+                                            }
+                                        }
+                                        videoUri = newUri
                                         caption = d.caption
                                         filterName = d.filterName
                                         overlayText = d.overlayText
@@ -1076,7 +1200,8 @@ fun ReelStudioDialog(
                         }
                         val layersForExport = listOfNotNull(quickLayer) + editState.layers.toList()
                         val needsExport = editState.isEdited || layersForExport.isNotEmpty() ||
-                            drawPaths.isNotEmpty() || filterName != "Normal"
+                            drawPaths.isNotEmpty() || filterName != "Normal" ||
+                            soundUrl != null || !keepAudio
                         val summary = listOfNotNull(
                             overlayText.takeIf { it.isNotBlank() },
                             if (speedLabel != "1.0x") "Speed $speedLabel" else null
@@ -1085,7 +1210,7 @@ fun ReelStudioDialog(
                         if (!needsExport) {
                             vm.publishReel(
                                 videoUri = uri,
-                                thumbBitmap = extractVideoThumb(context, uri),
+                                thumbBitmap = extractVideoThumb(context, uri, thumbSec),
                                 caption = caption,
                                 filterName = filterName,
                                 overlaySummary = summary,
@@ -1126,7 +1251,11 @@ fun ReelStudioDialog(
                                 ReelExporter.Request(
                                     uri, segs, layersForExport, drawing, filterName,
                                     editState.transition, editState.reverse,
-                                    editState.adjust, editState.chroma, editState.vkf.toList()
+                                    editState.adjust, editState.chroma, editState.vkf.toList(),
+                                    events = editState.events.toList(),
+                                    soundUrl = soundUrl,
+                                    soundOffset = soundOffset,
+                                    keepAudio = keepAudio
                                 )
                             ) { exportPct = it }
                             exporting = false
@@ -1134,7 +1263,7 @@ fun ReelStudioDialog(
                                 val fileUri = Uri.fromFile(file)
                                 vm.publishReel(
                                     videoUri = fileUri,
-                                    thumbBitmap = extractVideoThumb(context, fileUri),
+                                    thumbBitmap = extractVideoThumb(context, fileUri, thumbSec),
                                     caption = caption,
                                     filterName = filterName,
                                     overlaySummary = summary,
@@ -1165,11 +1294,14 @@ fun ReelStudioDialog(
     }
 }
 
-private fun extractVideoThumb(context: android.content.Context, uri: Uri): Bitmap? {
+private fun extractVideoThumb(context: android.content.Context, uri: Uri, sec: Float = 0f): Bitmap? {
     return try {
         val retriever = MediaMetadataRetriever()
         retriever.setDataSource(context, uri)
-        val bmp = retriever.getFrameAtTime(0)
+        val bmp = retriever.getFrameAtTime(
+            (sec.coerceAtLeast(0f) * 1_000_000f).toLong(),
+            MediaMetadataRetriever.OPTION_CLOSEST
+        ) ?: retriever.getFrameAtTime(0)
         retriever.release()
         bmp
     } catch (_: Exception) {

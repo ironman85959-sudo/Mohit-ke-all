@@ -104,6 +104,26 @@ class FiltromViewModel(
         feedRepo.observeHighlights()
             .toUiStateFlow()
 
+    fun setTyping(chatId: String, on: Boolean) {
+        viewModelScope.launch { runCatching { chatRepo.setTyping(chatId, on) } }
+    }
+
+    // ---- @mention: caption / comment me @username ho to us user ko notification ----
+    private fun notifyMentions(text: String) {
+        val me = currentProfile() ?: return
+        val names = Regex("@([A-Za-z0-9._]{2,24})").findAll(text)
+            .map { it.groupValues[1].lowercase() }.toSet()
+        if (names.isEmpty()) return
+        val users = (usersState.value as? UiState.Success)?.data.orEmpty()
+        val targets = names.mapNotNull { n ->
+            users.firstOrNull { it.name.lowercase() == n && it.id != currentUserId }
+        }.take(5)
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            targets.forEach { u -> runCatching { socialRepo.sendNotif(u.id, me, "mention") } }
+        }
+    }
+
     // ---- Strikes + Admin panel (web jaisa) ----
     private val adminRepo = com.example.data.repository.AdminRepository()
 
@@ -555,6 +575,7 @@ class FiltromViewModel(
                     if (!collabUid.isNullOrBlank()) {
                         socialRepo.sendNotif(collabUid, me, "collab_inv", "info")
                     }
+                    notifyMentions(text)
                     emitToast(if (scheduledAt != null) "Post scheduled." else "Posted!")
                     onDone()
                 }
@@ -585,6 +606,7 @@ class FiltromViewModel(
         viewModelScope.launch {
             feedRepo.addPostComment(post.id, me, text, replyToId)
                 .onSuccess {
+                    notifyMentions(text)
                     if (post.userId != currentUserId) {
                         socialRepo.sendNotif(post.userId, me, "comment")
                     }
@@ -759,6 +781,7 @@ class FiltromViewModel(
             val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
             feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
                 .onSuccess {
+                    notifyMentions(caption)
                     emitToast("Reel published!")
                     onDone()
                 }
@@ -789,6 +812,7 @@ class FiltromViewModel(
         viewModelScope.launch {
             feedRepo.addReelComment(reel.id, me, text)
                 .onSuccess {
+                    notifyMentions(text)
                     if (reel.userId != currentUserId) {
                         socialRepo.sendNotif(reel.userId, me, "reel_comment")
                     }

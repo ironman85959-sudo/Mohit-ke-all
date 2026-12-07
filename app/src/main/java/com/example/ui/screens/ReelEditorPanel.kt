@@ -644,8 +644,10 @@ fun ReelEditorPanel(
                         onClick = {
                             state.selEvent = if (i == state.selEvent) -1 else i
                             if (state.selEvent >= 0) {
-                                state.evKind = e.kind
+                                val keepSel = state.selEvent
+                                state.setEvKind(e.kind)
                                 state.evName = e.name
+                                state.selEvent = keepSel
                                 ReelEditMath.toSourceTime(state.segments(), e.at)?.let { src ->
                                     state.playhead = src
                                     onSeek(src)

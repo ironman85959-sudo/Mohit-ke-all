@@ -40,7 +40,7 @@ class FxParams(
 }
 
 /** Effect ek time span par (output/reel time, seconds). Active event: t = span ke shuru se, T = span ki lambai. */
-class ActiveFx(val n: String, val t: Float, val T: Float)
+class ActiveFx(val n: String, val t: Float, val len: Float)
 
 /** Web ke FXN / fx0 / fx / evAt ka port. Events output (reel) time me hain. */
 object TimelineFx {
@@ -101,7 +101,7 @@ object TimelineFx {
                     p.x += (((q * 37) % 7) - 3) * 0.006f
                     p.f += " hue-rotate(${(q % 5) * 72}deg) saturate(1.6)"
                 }
-                "Zoom drift" -> p.s *= 1f + 0.15f * min(1f, e.t / e.T)
+                "Zoom drift" -> p.s *= 1f + 0.15f * min(1f, e.t / e.len)
                 "Flicker" -> p.a *= if (sinf(t * 40f) > 0f) 1f else 0.6f
                 "Vignette" -> p.v = 1f
                 "Sway" -> p.r += sinf(t * 3f) * 3f
@@ -118,7 +118,7 @@ object TimelineFx {
     fun fx(list: List<ActiveFx>, t: Float): FxParams {
         val p = fx0(list, t)
         for (e in list) {
-            val k = if (e.T > 0f) min(1f, e.t / e.T) else 0f
+            val k = if (e.len > 0f) min(1f, e.t / e.len) else 0f
             when (e.n) {
                 "Zoom punch" -> p.s *= 1f + 0.25f * max(0f, sinf(t * 6f)).pow(4)
                 "Tilt" -> p.r += sinf(t * 2f) * 6f
@@ -151,7 +151,7 @@ object TimelineFx {
     ): Pair<FxParams, String?> {
         val e = evAt(t, events)
         var p = fromTP(TransitionMath.params(globalTransition, t, total)).mix(fx(e.fx, t))
-        for (q in e.tr) p = p.mix(fromTP(TransitionMath.params(q.n, q.t, q.T)))
+        for (q in e.tr) p = p.mix(fromTP(TransitionMath.params(q.n, q.t, q.len)))
         return p to e.filter
     }
 

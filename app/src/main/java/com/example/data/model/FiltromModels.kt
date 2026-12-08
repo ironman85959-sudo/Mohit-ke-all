@@ -51,7 +51,9 @@ data class UserProfile(
     val suspended: Boolean = false,
     val strikes: Int = 0,
     val strikeAt: Timestamp? = null,
-    val reason: String = ""
+    val reason: String = "",
+    val verified: Boolean = false,
+    val glow: Boolean = false
 )
 
 @Keep
@@ -247,6 +249,7 @@ data class DirectMessage(
     val sharedRef: String? = null,
     val replyToAuthor: String? = null,
     val replyToText: String? = null,
+    val forwarded: Boolean = false,
     val reactions: Map<String, Any> = emptyMap(),
     val expiresAtMs: Long? = null,
     val createdAt: Timestamp? = null

@@ -131,6 +131,24 @@ class FiltromViewModel(
         adminRepo.observeReports()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val verifyRequests: StateFlow<Set<String>> =
+        adminRepo.observeVerifyRequests()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun adminSetFlag(uid: String, field: String, value: Boolean) {
+        if (!isAdmin()) return
+        viewModelScope.launch {
+            runCatching { adminRepo.setFlag(uid, field, value) }.onFailure { emitToast(it.message ?: "Update failed.") }
+        }
+    }
+
+    fun adminRejectVerify(uid: String) {
+        if (!isAdmin()) return
+        viewModelScope.launch {
+            runCatching { adminRepo.rejectVerify(uid) }.onFailure { emitToast(it.message ?: "Reject failed.") }
+        }
+    }
+
     /** DM / group chat ke liye: gaali mile to strike lagta hai (admin ko sirf block). */
     private fun checkChatSafety(text: String): Boolean {
         if (!FiltromUtils.containsAbusiveWord(text, emptyList())) return true
@@ -897,6 +915,26 @@ class FiltromViewModel(
     }
 
     // --- CHATS & GROUPS ---
+
+    fun forwardDirectMessage(peerUid: String, msg: DirectMessage) {
+        val me = currentProfile() ?: return
+        if (msg.viewOnce) { emitToast("View-once photo can't be forwarded."); return }
+        viewModelScope.launch {
+            chatRepo.sendDirectMessage(
+                peerUid = peerUid,
+                me = me,
+                text = msg.text,
+                imageUrl = msg.imageUrl,
+                audioUrl = msg.audioUrl,
+                audioDurationSec = msg.audioDurationSec,
+                sharedRef = msg.sharedRef,
+                forwarded = true
+            ).onSuccess {
+                socialRepo.sendNotif(peerUid, me, "dm")
+                emitToast("Forwarded.")
+            }
+        }
+    }
 
     fun sendDirectMessage(
         peerUid: String,

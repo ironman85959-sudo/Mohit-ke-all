@@ -73,7 +73,8 @@ class ChatRepository(
         sharedRef: String? = null,
         replyToAuthor: String? = null,
         replyToText: String? = null,
-        ttlSeconds: Int = 0
+        ttlSeconds: Int = 0,
+        forwarded: Boolean = false
     ): Result<String> = runSafe(OperationType.WRITE, "chats/send") {
         val uid = requireUid()
         val chatId = FiltromUtils.dmChatId(uid, peerUid)
@@ -132,6 +133,7 @@ class ChatRepository(
             "sharedRef" to sharedRef?.takeIf { it.isNotBlank() },
             "replyToAuthor" to replyToAuthor?.take(40),
             "replyToText" to replyToText?.take(200),
+            "forwarded" to (if (forwarded) true else null),
             "reactions" to emptyMap<String, Any>(),
             "expiresAtMs" to expiresAt,
             "createdAt" to FieldValue.serverTimestamp()

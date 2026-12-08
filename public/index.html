@@ -1358,6 +1358,7 @@ unsubs.push(fs.collection('notifs').where('to','==',user.uid).limit(60).onSnapsh
 unsubs.push(fs.collection('users').limit(300).onSnapshot(sn=>{users={};sn.forEach(d=>users[d.id]={id:d.id,...d.data()});syncReq();render()},e=>{V.msg='Users: '+e.message;render()}));
 unsubs.push(()=>{if(postUn){postUn();postUn=null}});PLIM=20;subPosts();
 unsubs.push(fs.collection('highlights').orderBy('time','desc').limit(200).onSnapshot(sn=>{highlights=sn.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.warn('highlights:',e.message)));
+unsubs.push(fs.collection('config').doc('turn').onSnapshot(d=>{const x=d.exists?d.data():null;ICE_SERVERS.length=1;if(x&&x.user&&x.pass){['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'].forEach(u=>ICE_SERVERS.push({urls:u,username:x.user,credential:x.pass}))}},e=>console.warn('turn:',e.message)));
 unsubs.push(fs.collection('config').doc('storage').onSnapshot(d=>{const x=d.exists?d.data():null;SPL=x&&x.projects&&x.projects.length?x.projects:[{name:'Main',url:SUPA_URL,key:SUPA_KEY,bucket:BUCKET}];SPA=Math.min((x&&x.active)||0,SPL.length-1);CPL=x&&x.cld&&x.cld.length?x.cld:[{name:'Main',cloud:CLD,preset:CLD_PRESET}];CPA=Math.min((x&&x.cactive)||0,CPL.length-1);render()},e=>console.warn('config:',e.message)));
 if(isAdmin())unsubs.push(fs.collection('reports').orderBy('time','desc').limit(100).onSnapshot(sn=>{reports=sn.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.warn('reports:',e.message)));fxSync()}
 function sendC(id){const i=$('ci'+id),t=i.value.trim();if(!t)return;i.value='';
@@ -1799,12 +1800,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gi'){
 document.addEventListener('change',async e=>{if(e.target.id!=='gfile'||!GC)return;const f=e.target.files?.[0];if(!f)return;try{if(!user.emailVerified)throw new Error('Verify your email first.');await gSend({img:await photo(f)},'Photo');e.target.value='';render()}catch(err){V.msg=err.message;render()}});
 /* ===== v24: WebRTC engine (peer mesh, signaling through Firestore) ===== */
 /* STUN is enough on home Wi-Fi. For mobile data / strict NAT you need a TURN relay: add one below (see CALLS_SETUP.md). */
-const ICE_SERVERS=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:stun.relay.metered.ca:80']},
-{urls:'turn:global.relay.metered.ca:80',username:'e82d587a9b410abe14251fd0',credential:'HLMZaTBhsRO24LDc'},
-{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'e82d587a9b410abe14251fd0',credential:'HLMZaTBhsRO24LDc'},
-{urls:'turn:global.relay.metered.ca:443',username:'e82d587a9b410abe14251fd0',credential:'HLMZaTBhsRO24LDc'},
-{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'e82d587a9b410abe14251fd0',credential:'HLMZaTBhsRO24LDc'}
-];
+const ICE_SERVERS=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:stun.relay.metered.ca:80']}];
+/* TURN user/pass Firestore config/turn se aate hain (fields: user, pass) */
 let WL=null;
 const wakeOn=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{WL=l}).catch(()=>{})}catch(e){}};
 const wakeOff=()=>{try{WL&&WL.release();WL=null}catch(e){}};

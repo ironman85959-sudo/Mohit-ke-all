@@ -11,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -23,11 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +87,7 @@ fun VerifiedBadge(size: Dp = 18.dp, modifier: Modifier = Modifier) {
 
 /** Glow perk: rangeen ghoomti outline + dhadakta glow (draw phase me, recomposition nahi). */
 @Composable
-fun rememberGlowModifier(enabled: Boolean, shape: Shape, radius: Dp = 12.dp): Modifier {
+fun rememberGlowModifier(enabled: Boolean, corner: Dp, radius: Dp = 12.dp): Modifier {
     if (!enabled) return Modifier
     val t = rememberInfiniteTransition(label = "glow")
     val hue by t.animateFloat(
@@ -104,12 +103,12 @@ fun rememberGlowModifier(enabled: Boolean, shape: Shape, radius: Dp = 12.dp): Mo
         val c2 = Color.hsv((hue + 120f) % 360f, 0.8f, 1f)
         val c3 = Color.hsv((hue + 240f) % 360f, 0.8f, 1f)
         val brush = Brush.sweepGradient(listOf(c1, c2, c3, c1), center = Offset(size.width / 2f, size.height / 2f))
-        val outline = shape.createOutline(size, layoutDirection, this)
+        val cr = CornerRadius(minOf(corner.toPx(), size.minDimension / 2f))
         val rp = radius.toPx()
         for (i in 1..5) {
-            drawOutline(outline, brush, alpha = pulse * 0.22f / i, style = Stroke(width = rp * i / 2.5f))
+            drawRoundRect(brush = brush, cornerRadius = cr, alpha = pulse * 0.22f / i, style = Stroke(width = rp * i / 2.5f))
         }
-        drawOutline(outline, brush, alpha = 0.95f, style = Stroke(width = 3.dp.toPx()))
+        drawRoundRect(brush = brush, cornerRadius = cr, alpha = 0.95f, style = Stroke(width = 3.dp.toPx()))
     }
 }
 
@@ -122,7 +121,7 @@ fun rememberAvatarGlow(enabled: Boolean): Modifier {
         1f, 1.06f,
         infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "s"
     )
-    return Modifier.scale(s).then(rememberGlowModifier(true, CircleShape, 10.dp))
+    return Modifier.scale(s).then(rememberGlowModifier(true, 1000.dp, 10.dp))
 }
 
 /** Naam: glow wale user ka naam rangeen gradient me badalta rehta hai. */

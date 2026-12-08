@@ -45,6 +45,25 @@ class AdminRepository(private val db: FirebaseFirestore = FirebaseFirestore.getI
             }
             .catch { emit(emptyList()) }
 
+    /** verifyRequests/{uid} me jo pending hain unke uids. */
+    fun observeVerifyRequests(): Flow<Set<String>> =
+        db.collection("verifyRequests")
+            .snapshots()
+            .map { snap -> snap.documents.map { it.id }.toSet() }
+            .catch { emit(emptySet()) }
+
+    /** field = "verified" ya "glow". Verified dene par request hata dete hain. */
+    suspend fun setFlag(uid: String, field: String, value: Boolean) {
+        db.collection("users").document(uid).update(field, value).await()
+        if (field == "verified") {
+            runCatching { db.collection("verifyRequests").document(uid).delete().await() }
+        }
+    }
+
+    suspend fun rejectVerify(uid: String) {
+        db.collection("verifyRequests").document(uid).delete().await()
+    }
+
     suspend fun suspendUser(uid: String, reason: String) {
         db.collection("users").document(uid).update(
             mapOf(

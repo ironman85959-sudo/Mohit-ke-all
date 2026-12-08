@@ -83,6 +83,10 @@ import com.example.data.model.HighlightItem
 import com.example.data.model.UiState
 import com.example.data.model.UserProfile
 import com.example.ui.components.AvatarBadge
+import com.example.ui.components.GlowName
+import com.example.ui.components.VerifiedBadge
+import com.example.ui.components.rememberAvatarGlow
+import com.example.ui.components.rememberGlowModifier
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FiltromNetworkOrDataImage
 import com.example.ui.components.FullImageDialog
@@ -168,11 +172,14 @@ fun ProfileScreen(
 
         // Header Card
         item {
+            val cardGlow = rememberGlowModifier(profile.glow, RoundedCornerShape(22.dp), 14.dp)
+            val btnGlow = rememberGlowModifier(profile.glow, RoundedCornerShape(20.dp), 7.dp)
+            val avGlow = rememberAvatarGlow(profile.glow)
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(cardGlow)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -183,12 +190,13 @@ fun ProfileScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).then(btnGlow)
                         ) {
-                            AvatarBadge(profile.name, profile.color, profile.photoUrl, size = 68.dp)
+                            AvatarBadge(profile.name, profile.color, profile.photoUrl, size = 68.dp, modifier = avGlow)
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(profile.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                                    GlowName(profile.name, profile.glow)
+                                    if (profile.verified) VerifiedBadge(20.dp)
                                     if (profile.privateProfile) {
                                         Icon(Icons.Rounded.Lock, contentDescription = "Private", modifier = Modifier.size(16.dp))
                                     }
@@ -247,7 +255,7 @@ fun ProfileScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = { showEditDialog = true },
-                                modifier = Modifier.weight(1f).testTag("edit_profile_button")
+                                modifier = Modifier.weight(1f).then(btnGlow).testTag("edit_profile_button")
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -255,7 +263,7 @@ fun ProfileScreen(
                             }
                             OutlinedButton(
                                 onClick = { showInsightsDialog = true },
-                                modifier = Modifier.weight(1f).testTag("insights_button")
+                                modifier = Modifier.weight(1f).then(btnGlow).testTag("insights_button")
                             ) {
                                 Icon(Icons.Rounded.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -263,7 +271,7 @@ fun ProfileScreen(
                             }
                             OutlinedButton(
                                 onClick = { showInviteDialog = true },
-                                modifier = Modifier.weight(1f).testTag("invite_qr_button")
+                                modifier = Modifier.weight(1f).then(btnGlow).testTag("invite_qr_button")
                             ) {
                                 Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -272,7 +280,7 @@ fun ProfileScreen(
                         }
                         Button(
                             onClick = onOpenGames,
-                            modifier = Modifier.fillMaxWidth().testTag("open_arcade_games_button"),
+                            modifier = Modifier.fillMaxWidth().then(btnGlow).testTag("open_arcade_games_button"),
                             colors = ButtonDefaults.buttonColors(containerColor = FiltromAmber, contentColor = Color(0xFF1B2340))
                         ) {
                             Icon(Icons.Rounded.SportsEsports, contentDescription = null)
@@ -285,7 +293,7 @@ fun ProfileScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { vm.toggleFollow(profile) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).then(btnGlow)
                             ) {
                                 Text(
                                     when {
@@ -297,7 +305,7 @@ fun ProfileScreen(
                             }
                             OutlinedButton(
                                 onClick = { onMessageUser(profile.userId) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).then(btnGlow)
                             ) {
                                 Text("Message")
                             }
@@ -787,6 +795,8 @@ fun SettingsScreen(
         AccountSecurityCard(modifier = Modifier.fillMaxWidth())
 
         CallSettingsCard(modifier = Modifier.fillMaxWidth())
+
+        VerifyRequestCard(vm = vm, modifier = Modifier.fillMaxWidth())
 
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {

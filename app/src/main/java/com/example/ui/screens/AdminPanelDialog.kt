@@ -56,6 +56,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
     val postsState by vm.postsState.collectAsStateWithLifecycle()
     val reelsState by vm.reelsState.collectAsStateWithLifecycle()
     val reports by vm.adminReports.collectAsStateWithLifecycle()
+    val verifyReq by vm.verifyRequests.collectAsStateWithLifecycle()
 
     val users = (usersState as? UiState.Success)?.data.orEmpty()
     val posts = (postsState as? UiState.Success)?.data.orEmpty()
@@ -87,7 +88,11 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("Users", "Content", "Reports", "Strikes", "Storage").forEach { t ->
-                        val label = if (t == "Reports" && reports.isNotEmpty()) "Reports (${reports.size})" else t
+                        val label = when {
+                            t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
+                            t == "Users" && verifyReq.isNotEmpty() -> "Users 🔔${verifyReq.size}"
+                            else -> t
+                        }
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(label) })
                     }
                 }
@@ -126,6 +131,21 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                                             (if (u.strikes > 0) "${u.strikes} strike(s) · " else "") + status,
                                             style = MaterialTheme.typography.bodySmall
                                         )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            FilterChip(
+                                                selected = u.verified,
+                                                onClick = { vm.adminSetFlag(u.id, "verified", !u.verified) },
+                                                label = { Text(if (u.id in verifyReq) "✔ Verified (requested)" else "✔ Verified") }
+                                            )
+                                            FilterChip(
+                                                selected = u.glow,
+                                                onClick = { vm.adminSetFlag(u.id, "glow", !u.glow) },
+                                                label = { Text("✨ Glow") }
+                                            )
+                                            if (u.id in verifyReq) {
+                                                TextButton(onClick = { vm.adminRejectVerify(u.id) }) { Text("Reject") }
+                                            }
+                                        }
                                     }
                                     if (u.id != vm.currentUserId) {
                                         if (restricted(u)) {

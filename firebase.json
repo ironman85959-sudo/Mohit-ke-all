@@ -1,4 +1,12 @@
-{  "hosting": { "public": "public", "ignore": ["firebase.json", "**/.*", "**/node_modules/**"] },
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  },
   "firestore": [
     {
       "database": "ai-studio-android-filtrom-5c26c19d-1bd4-44a4-b202-2d890056e906",
@@ -13,5 +21,22 @@
     "ui": {
       "enabled": false
     }
-  }
+  },
+  "functions": [
+    {
+      "source": ".",
+      "codebase": "default",
+      "ignore": [
+        "app/**",
+        "gradle/**",
+        "public/**",
+        "debug.keystore",
+        "gradlew",
+        "*.kts",
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ]
+    }
+  ]
 }

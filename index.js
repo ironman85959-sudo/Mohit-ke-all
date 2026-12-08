@@ -47,3 +47,38 @@ exports.onCallDeleted = onDocumentDeleted({ document: "calls/{id}", database: DB
       if (tokens.length) await admin.messaging().sendEachForMulticast({ tokens, data: { type: "cancel", callId: event.params.id }, android: { priority: "high", ttl: 30000 } });
     }
   });
+
+// ---------- Social push: like / comment / follow / dm / mention ... ----------
+// Android app notifs/{id} me doc banati hai; yahan se FCM data message chala jata hai.
+const NOTIF_TEXT = {
+  like: "liked your post", comment: "commented on your post",
+  reel_like: "liked your reel", reel_comment: "commented on your reel",
+  story_like: "liked your story", follow: "started following you",
+  req: "sent you a follow request", req_acc: "accepted your follow request",
+  dm: "sent you a message", mention: "mentioned you",
+  collab_inv: "invited you to collaborate", support: "supported your dream",
+};
+
+exports.onNotifCreated = onDocumentCreated({ document: "notifs/{id}", database: DB_ID }, async (event) => {
+  const n = event.data && event.data.data();
+  if (!n || !n.toUserId || n.toUserId === n.fromUserId) return;
+  const tokens = await tokensOf(n.toUserId);
+  if (!tokens.length) return;
+  const res = await admin.messaging().sendEachForMulticast({
+    tokens,
+    data: {
+      type: "notif",
+      ntype: String(n.type || ""),
+      to: String(n.toUserId),
+      from: String(n.fromUserId || ""),
+      title: String(n.fromName || "Filtrom"),
+      body: NOTIF_TEXT[n.type] || "sent you a notification",
+    },
+    android: { priority: "high", ttl: 86400000 },
+  });
+  const dead = [];
+  res.responses.forEach((r, i) => {
+    if (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error && r.error.code)) dead.push(tokens[i]);
+  });
+  if (dead.length) await admin.firestore().collection("fcm").doc(n.toUserId).update({ tokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+});

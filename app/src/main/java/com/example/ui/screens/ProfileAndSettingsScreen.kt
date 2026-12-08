@@ -172,8 +172,8 @@ fun ProfileScreen(
 
         // Header Card
         item {
-            val cardGlow = rememberGlowModifier(profile.glow, RoundedCornerShape(22.dp), 14.dp)
-            val btnGlow = rememberGlowModifier(profile.glow, RoundedCornerShape(20.dp), 7.dp)
+            val cardGlow = rememberGlowModifier(profile.glow, 22.dp, 14.dp)
+            val btnGlow = rememberGlowModifier(profile.glow, 20.dp, 7.dp)
             val avGlow = rememberAvatarGlow(profile.glow)
             Surface(
                 shape = RoundedCornerShape(22.dp),

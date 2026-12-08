@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Filtrom</string>
+    <string name="brand_title">Filtrom.</string>
+    <string name="brand_tagline">असली दोस्त। सपने। स्टोरीज़। कोई बॉट नहीं।</string>
+    <string name="sign_in_google">Google से जारी रखें</string>
+    <string name="signing_in">साइन इन हो रहा है…</string>
+    <string name="nav_home">फ़ीड</string>
+    <string name="nav_reels">रील्स</string>
+    <string name="nav_dreams">सपने</string>
+    <string name="nav_chat">चैट</string>
+    <string name="nav_explore">एक्सप्लोर</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+    <string name="empty_feed_title">आपकी फ़ीड अभी खाली है</string>
+    <string name="empty_feed_subtitle">कोई विचार, फ़ोटो या पोल शेयर करके शुरुआत करें।</string>
+    <string name="empty_reels_title">अभी कोई रील नहीं</string>
+    <string name="empty_reels_subtitle">अपना पहला शॉर्ट वीडियो बनाने या अपलोड करने के लिए Create Reel दबाएँ।</string>
+    <string name="empty_dreams_title">अभी कोई सपना नहीं जोड़ा</string>
+    <string name="empty_dreams_subtitle">ऊपर लक्ष्य तय करें और रोज़ की स्ट्रीक बनाएँ।</string>
+    <string name="empty_chat_title">अभी कोई बातचीत नहीं</string>
+    <string name="empty_chat_subtitle">चैट शुरू करने के लिए किसी की प्रोफ़ाइल खोलें या ग्रुप बनाएँ।</string>
+    <string name="post_placeholder">आपके मन में क्या है?</string>
+    <string name="error_generic">कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।</string>
+</resources>

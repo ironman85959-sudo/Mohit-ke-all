@@ -24,6 +24,16 @@ class FiltromMessagingService : FirebaseMessagingService() {
                 CallNotifications.showIncoming(applicationContext, id, d["title"] ?: "Filtrom", d["kind"] ?: "audio")
                 CallManager.attach(applicationContext, uid)
             }
+            "notif" -> {
+                val to = d["to"]
+                if (!to.isNullOrBlank() && to != uid) return
+                PushNotifications.show(
+                    applicationContext,
+                    d["title"] ?: "Filtrom",
+                    d["body"] ?: "New activity",
+                    (d["ntype"] ?: "n") + "_" + (d["from"] ?: "")
+                )
+            }
             "cancel" -> CallNotifications.cancelIncoming(applicationContext, d["callId"] ?: return)
         }
     }

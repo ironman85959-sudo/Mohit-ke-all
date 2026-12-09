@@ -1,6 +1,18 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import android.annotation.SuppressLint
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.data.model.ArcadeGame
+import com.example.data.repository.GamesRepository
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,7 +88,13 @@ fun OfflineGamesScreen(
     BackHandler(onBack = onBack)
 
     val localPrefs by vm.localPrefs.collectAsStateWithLifecycle()
-    var activeGame by remember { mutableIntStateOf(0) } // 0=Flappy, 1=Snake, 2=Jet, 3=Hamster
+    val context = LocalContext.current
+    val repo = remember { GamesRepository(context.applicationContext) }
+    val gamesFlow = remember(repo) { repo.observeGames() }
+    val allGames by gamesFlow.collectAsStateWithLifecycle(GamesRepository.BUILTINS)
+    val games = allGames.filter { it.enabled }
+    var activeId by remember { mutableStateOf<String?>(null) }
+    val active = games.firstOrNull { it.id == activeId } ?: games.firstOrNull()
 
     Column(
         modifier = modifier
@@ -94,29 +112,94 @@ fun OfflineGamesScreen(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("Flappy", "Snake", "Fighter Jet", "Hamster").forEachIndexed { idx, label ->
+            games.forEachIndexed { idx, g ->
                 FilterChip(
-                    selected = activeGame == idx,
-                    onClick = { activeGame = idx },
-                    label = { Text(label) },
+                    selected = active?.id == g.id,
+                    onClick = { activeId = g.id },
+                    label = { Text(g.name) },
                     modifier = Modifier.testTag("game_tab_$idx")
                 )
             }
         }
 
-        when (activeGame) {
-            0 -> FlappyBirdGame(bestScore = localPrefs.flappyBest, onScoreFinal = vm::saveFlappyScore)
-            1 -> SnakeGame(bestScore = localPrefs.snakeBest, onScoreFinal = vm::saveSnakeScore)
-            2 -> FighterJetGame(bestScore = localPrefs.jetBest, onScoreFinal = vm::saveJetScore)
-            3 -> HamsterTapGame(
+        when {
+            active == null -> Text("Abhi koi game on nahi hai.")
+            active.id == "flappy" -> FlappyBirdGame(bestScore = localPrefs.flappyBest, onScoreFinal = vm::saveFlappyScore)
+            active.id == "snake" -> SnakeGame(bestScore = localPrefs.snakeBest, onScoreFinal = vm::saveSnakeScore)
+            active.id == "jet" -> FighterJetGame(bestScore = localPrefs.jetBest, onScoreFinal = vm::saveJetScore)
+            active.id == "hamster" -> HamsterTapGame(
                 initialCoins = localPrefs.hamsterCoins,
                 initialTapLvl = localPrefs.hamsterTapLevel,
                 initialAutoLvl = localPrefs.hamsterAutoLevel,
                 onSave = vm::saveHamsterProgress
             )
+            else -> HtmlGame(repo = repo, game = active)
+        }
+    }
+}
+
+/** Admin se add hui HTML game: pehli baar download, phir phone me save, offline WebView me chalti hai. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun HtmlGame(repo: GamesRepository, game: ArcadeGame) {
+    var attempt by remember(game.id) { mutableIntStateOf(0) }
+    var html by remember(game.id, game.version, attempt) { mutableStateOf<String?>(null) }
+    var error by remember(game.id, game.version, attempt) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(game.id, game.version, attempt) {
+        repo.loadHtml(game)
+            .onSuccess { html = it }
+            .onFailure { error = it.message ?: "Game load nahi hui." }
+    }
+
+    Surface(shape = RoundedCornerShape(22.dp), color = Color.Black, modifier = Modifier.fillMaxSize()) {
+        val h = html
+        when {
+            h != null -> key(game.id, game.version) {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.blockNetworkLoads = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.setSupportZoom(false)
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                            }
+                            loadDataWithBaseURL("https://arcade.local/", h, "text/html", "utf-8", null)
+                        }
+                    },
+                    onRelease = { it.destroy() },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            error != null -> Column(
+                modifier = Modifier.fillMaxSize().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    "Game download nahi hui. Internet on karke ek baar kholo, uske baad ye offline chalegi.",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(error.orEmpty(), color = Color.LightGray, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = { attempt++ }) { Text("Retry") }
+            }
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
         }
     }
 }

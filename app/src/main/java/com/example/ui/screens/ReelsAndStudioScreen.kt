@@ -48,6 +48,11 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.foundation.layout.heightIn
+import android.provider.OpenableColumns
+import com.example.data.video.ReelMerger
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
@@ -606,6 +611,14 @@ fun ReelStudioDialog(
     var exportPct by remember { mutableStateOf(0) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
 
+    // R1: multiple videos merge
+    val merger = remember { ReelMerger(context) }
+    var mergeUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showMerge by remember { mutableStateOf(false) }
+    var merging by remember { mutableStateOf(false) }
+    var mergePct by remember { mutableStateOf(0) }
+    var mergeJob by remember { mutableStateOf<Job?>(null) }
+
     val drawPaths = remember { mutableStateListOf<List<Offset>>() }
     var activeStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
@@ -614,6 +627,15 @@ fun ReelStudioDialog(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) videoUri = uri
+    }
+
+    val multiVideoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(ReelMerger.MAX_CLIPS)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            mergeUris = (mergeUris + uris).distinct().take(ReelMerger.MAX_CLIPS)
+            showMerge = true
+        }
     }
 
     val watermarkPicker = rememberLauncherForActivityResult(
@@ -987,6 +1009,18 @@ fun ReelStudioDialog(
                     }
                 }
 
+                OutlinedButton(
+                    onClick = {
+                        multiVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                    },
+                    enabled = !merging && !exporting,
+                    modifier = Modifier.fillMaxWidth().testTag("studio_merge_videos_button")
+                ) {
+                    Icon(Icons.Rounded.VideoLibrary, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Merge multiple videos")
+                }
+
                 // Filters & Speed
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1291,6 +1325,105 @@ fun ReelStudioDialog(
                 }
             }
         }
+    }
+
+    if (showMerge) {
+        AlertDialog(
+            onDismissRequest = { if (!merging) showMerge = false },
+            title = { Text("Merge videos") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Videos isi order me ek ke baad ek judengi. Order up/down se badlo.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Column(
+                        modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        mergeUris.forEachIndexed { i, u ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${i + 1}. ${displayNameOf(context, u)}",
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                IconButton(
+                                    enabled = !merging && i > 0,
+                                    onClick = {
+                                        mergeUris = mergeUris.toMutableList().also {
+                                            val t = it[i]; it[i] = it[i - 1]; it[i - 1] = t
+                                        }
+                                    }
+                                ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
+                                IconButton(
+                                    enabled = !merging && i < mergeUris.lastIndex,
+                                    onClick = {
+                                        mergeUris = mergeUris.toMutableList().also {
+                                            val t = it[i]; it[i] = it[i + 1]; it[i + 1] = t
+                                        }
+                                    }
+                                ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
+                                IconButton(
+                                    enabled = !merging,
+                                    onClick = { mergeUris = mergeUris.toMutableList().also { it.removeAt(i) } }
+                                ) { Icon(Icons.Rounded.Close, contentDescription = "Remove") }
+                            }
+                        }
+                    }
+                    if (merging) Text("Merge ho raha hai… $mergePct%", style = MaterialTheme.typography.labelLarge)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !merging && mergeUris.size >= 2,
+                    onClick = {
+                        merging = true
+                        mergePct = 0
+                        mergeJob = studioScope.launch {
+                            val res = merger.merge(mergeUris.toList()) { mergePct = it }
+                            merging = false
+                            res.onSuccess { f ->
+                                videoUri = Uri.fromFile(f)
+                                mergeUris = emptyList()
+                                showMerge = false
+                                vm.emitToast("Merge ho gaya. Ab trim/filter/sound edit karo.")
+                            }.onFailure { vm.emitToast("Merge fail: ${it.message ?: "unknown error"}") }
+                        }
+                    }
+                ) { Text("Merge (${mergeUris.size})") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        enabled = !merging && mergeUris.size < ReelMerger.MAX_CLIPS,
+                        onClick = {
+                            multiVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        }
+                    ) { Text("Add more") }
+                    TextButton(onClick = {
+                        if (merging) {
+                            mergeJob?.cancel()
+                            merging = false
+                        } else {
+                            mergeUris = emptyList()
+                            showMerge = false
+                        }
+                    }) { Text(if (merging) "Cancel" else "Close") }
+                }
+            }
+        )
+    }
+}
+
+private fun displayNameOf(context: android.content.Context, uri: Uri): String {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: "Video"
+    } catch (_: Exception) {
+        "Video"
     }
 }
 

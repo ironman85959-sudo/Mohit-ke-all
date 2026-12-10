@@ -8,6 +8,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -192,14 +194,64 @@ fun ProfileScreen(
                 tonalElevation = if (themeItem != null) 0.dp else 1.dp,
                 modifier = Modifier.fillMaxWidth().then(cardGlow).then(themeBg)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (bannerItem != null) {
+                Box {
+                if (bannerItem != null) {
+                    // Banner poora card me ghul jaata hai: edge-to-edge, neeche transparent fade, halka slow zoom
+                    val zoomAnim = androidx.compose.animation.core.rememberInfiniteTransition(label = "bannerZoom")
+                    val zoom by zoomAnim.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 1.1f,
+                        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                            animation = androidx.compose.animation.core.tween(
+                                durationMillis = 14000,
+                                easing = androidx.compose.animation.core.LinearEasing
+                            ),
+                            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                        ),
+                        label = "bannerZoomValue"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .graphicsLayer {
+                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        0f to Color.Black,
+                                        0.38f to Color.Black,
+                                        0.72f to Color.Black.copy(alpha = 0.45f),
+                                        1f to Color.Transparent
+                                    ),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                                )
+                            }
+                    ) {
                         coil.compose.AsyncImage(
                             model = bannerItem.imageUrl, contentDescription = bannerItem.name,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
+                            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
+                        )
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x66000000), Color.Transparent)
+                                )
+                            )
                         )
                     }
+                }
+                Column(
+                    modifier = Modifier.padding(
+                        start = 16.dp, end = 16.dp, bottom = 16.dp,
+                        top = if (bannerItem != null) 120.dp else 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -344,6 +396,7 @@ fun ProfileScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

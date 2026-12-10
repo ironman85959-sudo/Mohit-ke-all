@@ -92,7 +92,7 @@ fun GroupChat.activeCall(): Pair<String, String>? {
 }
 
 @Composable
-fun RtcVideoView(track: VideoTrack?, modifier: Modifier = Modifier, mirror: Boolean = false, overlay: Boolean = false) {
+fun RtcVideoView(track: VideoTrack?, modifier: Modifier = Modifier, mirror: Boolean = false, overlay: Boolean = false, fit: Boolean = false) {
     val ctx = LocalContext.current
     val renderer = remember { SurfaceViewRenderer(ctx) }
     DisposableEffect(renderer) {
@@ -101,6 +101,10 @@ fun RtcVideoView(track: VideoTrack?, modifier: Modifier = Modifier, mirror: Bool
         renderer.setEnableHardwareScaler(true)
         renderer.setZOrderMediaOverlay(overlay)
         onDispose { runCatching { renderer.release() } }
+    }
+    DisposableEffect(fit, renderer) {
+        renderer.setScalingType(if (fit) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+        onDispose { }
     }
     DisposableEffect(track, renderer, mirror) {
         renderer.setMirror(mirror)

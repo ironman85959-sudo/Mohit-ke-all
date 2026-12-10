@@ -1,6 +1,8 @@
 package com.example.ui.call
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -34,6 +36,8 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -118,8 +122,27 @@ fun GoLiveDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val gate = rememberPermissionGate()
     var title by remember { mutableStateOf("") }
+    var screenMode by remember { mutableStateOf(false) }
+    var withCam by remember { mutableStateOf(true) }
+    var starting by remember { mutableStateOf(false) }
+
+    // Screen share: system ka "Start recording/casting" prompt, result aane tak dialog khula rehna chahiye
+    val projLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == android.app.Activity.RESULT_OK && data != null) {
+            scope.launch {
+                val followers = vm.allUsers().filter { vm.currentUserId in it.following }.map { it.userId.ifBlank { it.id } }
+                LiveManager.start(title, followers, data, withCam)?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+                onDismiss()
+            }
+        } else {
+            starting = false
+            Toast.makeText(ctx, "Screen share cancelled.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!starting) onDismiss() },
         title = { Text("Go live") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,21 +151,44 @@ fun GoLiveDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     value = title, onValueChange = { title = it.take(60) },
                     placeholder = { Text("Add a title (optional)") }, singleLine = true
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !screenMode, onClick = { screenMode = false }, label = { Text("Camera") })
+                    FilterChip(selected = screenMode, onClick = { screenMode = true }, label = { Text("Screen share") })
+                }
+                if (screenMode) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = withCam, onCheckedChange = { withCam = it })
+                        Text("Show my facecam (optional)")
+                    }
+                    Text(
+                        "Aapki poori screen viewers ko dikhegi (notifications bhi). Zaroorat ho to Do Not Disturb on kar lo.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(enabled = !starting, onClick = {
                 if (title.isNotBlank() && !vm.moderateText(title)) return@Button
-                gate(true) {
-                    scope.launch {
-                        val followers = vm.allUsers().filter { vm.currentUserId in it.following }.map { it.userId.ifBlank { it.id } }
-                        LiveManager.start(title, followers)?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+                if (screenMode) {
+                    starting = true
+                    gate(withCam) {
+                        val mpm = ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE)
+                            as android.media.projection.MediaProjectionManager
+                        projLauncher.launch(mpm.createScreenCaptureIntent())
                     }
-                    onDismiss()
+                } else {
+                    gate(true) {
+                        scope.launch {
+                            val followers = vm.allUsers().filter { vm.currentUserId in it.following }.map { it.userId.ifBlank { it.id } }
+                            LiveManager.start(title, followers)?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+                        }
+                        onDismiss()
+                    }
                 }
-            }) { Text("Go live") }
+            }) { Text(if (screenMode) "Share screen" else "Go live") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(enabled = !starting, onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -175,12 +221,28 @@ fun LiveDialog(s: LiveState, people: Map<String, Person>, onModerate: (String) -
         KeepScreenOn()
         Surface(Modifier.fillMaxSize(), color = Color.Black) {
             Box(Modifier.fillMaxSize()) {
-                RtcVideoView(s.video, Modifier.fillMaxSize(), mirror = s.amHost && s.front)
-                if (s.video == null || s.status.isNotEmpty()) {
+                if (s.amHost && s.screen) {
+                    // Apni hi screen dikhane se mirror-in-mirror ho jata hai, isliye sirf message
+                    Text(
+                        "📱 You are sharing your screen\nViewers aapki screen dekh rahe hain",
+                        color = Color(0xFFB0B8C0), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else {
+                    RtcVideoView(s.video, Modifier.fillMaxSize(), mirror = s.amHost && s.front, fit = s.screen)
+                }
+                if (!(s.amHost && s.screen) && (s.video == null || s.status.isNotEmpty())) {
                     Text(
                         s.status.ifEmpty { "Starting…" }, color = Color(0xFFB0B8C0),
                         modifier = Modifier.align(Alignment.Center)
                     )
+                }
+                // Facecam PiP (screen share ke saath, optional)
+                if (s.screen && s.cam != null && (!s.amHost || s.camOn)) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 12.dp)
+                            .size(width = 96.dp, height = 128.dp).clip(RoundedCornerShape(14.dp))
+                    ) { RtcVideoView(s.cam, Modifier.fillMaxSize(), mirror = s.amHost && s.front, overlay = true) }
                 }
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
@@ -225,8 +287,18 @@ fun LiveDialog(s: LiveState, people: Map<String, Person>, onModerate: (String) -
                             IconButton(onClick = { LiveManager.toggleMic() }) {
                                 Icon(if (s.mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, contentDescription = "Mic", tint = Color.White)
                             }
-                            IconButton(onClick = { LiveManager.flip() }) {
-                                Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Flip", tint = Color.White)
+                            if (!s.screen || s.cam != null) {
+                                IconButton(onClick = { LiveManager.flip() }) {
+                                    Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Flip", tint = Color.White)
+                                }
+                            }
+                            if (s.screen && s.cam != null) {
+                                IconButton(onClick = { LiveManager.toggleFacecam() }) {
+                                    Icon(
+                                        Icons.Rounded.Videocam, contentDescription = "Facecam",
+                                        tint = if (s.camOn) Color.White else Color(0x88FFFFFF)
+                                    )
+                                }
                             }
                         } else {
                             IconButton(onClick = { LiveManager.heart() }) {

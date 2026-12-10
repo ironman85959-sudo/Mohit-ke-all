@@ -129,6 +129,7 @@ fun FiltromRootApp() {
                     )
                 }
             }
+            com.example.ui.components.UpdateGate()
         }
     }
 }

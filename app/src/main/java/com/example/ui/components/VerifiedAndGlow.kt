@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Filtrom Verified: ghoomta rangeen seal + chamakta glow + safed tick. */
+/** Filtrom Verified: ghoomta rangeen seal + do glow rings (pulse) + chamakta sparkle + 3D shine + safed tick. */
 @Composable
 fun VerifiedBadge(size: Dp = 18.dp, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "vb")
@@ -47,16 +47,37 @@ fun VerifiedBadge(size: Dp = 18.dp, modifier: Modifier = Modifier) {
         0.55f, 1f,
         infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "shine"
     )
+    // bahar failti halki ring (ripple)
+    val ring by t.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "ring"
+    )
+    // seal ke upar se guzarti chamak
+    val sweep by t.animateFloat(
+        -0.6f, 1.6f,
+        infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing)), label = "sweep"
+    )
+    val spark by t.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "spark"
+    )
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r = this.size.minDimension / 2f
             val c = center
+            // soft aura
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0xFF00E5FF).copy(alpha = 0.55f * shine), Color.Transparent),
-                    center = c, radius = r
+                    listOf(Color(0xFF00E5FF).copy(alpha = 0.6f * shine), Color(0xFF7C4DFF).copy(alpha = 0.18f * shine), Color.Transparent),
+                    center = c, radius = r * 1.25f
                 ),
-                radius = r
+                radius = r * 1.25f
+            )
+            // expanding ripple ring
+            drawCircle(
+                color = Color(0xFF00E5FF).copy(alpha = (1f - ring) * 0.5f),
+                radius = r * (0.8f + 0.55f * ring),
+                style = Stroke(width = r * 0.08f)
             )
             val path = Path()
             val n = 12
@@ -80,6 +101,31 @@ fun VerifiedBadge(size: Dp = 18.dp, modifier: Modifier = Modifier) {
                     )
                 )
             }
+            // 3D feel: upar halka white highlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
+                    center = Offset(c.x - r * 0.25f, c.y - r * 0.3f), radius = r * 0.7f
+                ),
+                radius = r * 0.7f,
+                center = Offset(c.x - r * 0.25f, c.y - r * 0.3f)
+            )
+            // tirchi chamakti patti
+            val sx = this.size.width * sweep
+            drawLine(
+                brush = Brush.linearGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent),
+                    start = Offset(sx - r * 0.3f, 0f), end = Offset(sx + r * 0.3f, this.size.height)
+                ),
+                start = Offset(sx - r * 0.3f, this.size.height),
+                end = Offset(sx + r * 0.3f, 0f),
+                strokeWidth = r * 0.28f
+            )
+            // chhota sparkle (4-point star) top-right
+            val sp = Offset(c.x + r * 0.78f, c.y - r * 0.78f)
+            val sl = r * (0.12f + 0.2f * spark)
+            drawLine(Color.White.copy(alpha = 0.4f + 0.6f * spark), Offset(sp.x - sl, sp.y), Offset(sp.x + sl, sp.y), strokeWidth = r * 0.06f)
+            drawLine(Color.White.copy(alpha = 0.4f + 0.6f * spark), Offset(sp.x, sp.y - sl), Offset(sp.x, sp.y + sl), strokeWidth = r * 0.06f)
         }
         Icon(Icons.Rounded.Check, contentDescription = "Filtrom Verified", tint = Color.White, modifier = Modifier.size(size * 0.6f))
     }
@@ -108,6 +154,8 @@ fun rememberGlowModifier(enabled: Boolean, corner: Dp, radius: Dp = 12.dp): Modi
         for (i in 1..5) {
             drawRoundRect(brush = brush, cornerRadius = cr, alpha = pulse * 0.22f / i, style = Stroke(width = rp * i / 2.5f))
         }
+        // bahar ki taraf extra soft bloom
+        drawRoundRect(brush = brush, cornerRadius = cr, alpha = pulse * 0.10f, style = Stroke(width = rp * 3.2f))
         drawRoundRect(brush = brush, cornerRadius = cr, alpha = 0.95f, style = Stroke(width = 3.dp.toPx()))
     }
 }

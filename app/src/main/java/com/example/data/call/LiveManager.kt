@@ -2,6 +2,7 @@ package com.example.data.call
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.example.service.CallForegroundService
@@ -43,7 +44,10 @@ data class LiveState(
     val mic: Boolean,
     val front: Boolean,
     val chat: List<LiveChatMsg>,
-    val video: VideoTrack?
+    val video: VideoTrack?,
+    val cam: VideoTrack? = null,
+    val screen: Boolean = false,
+    val camOn: Boolean = true
 )
 
 /**
@@ -79,6 +83,9 @@ object LiveManager {
         var front = true
         var chat: List<LiveChatMsg> = emptyList()
         var video: VideoTrack? = null
+        var cam: VideoTrack? = null
+        var screen = false
+        var camOn = true
         var mesh: PeerMesh? = null
         var local: LocalMedia? = null
         var reg: ListenerRegistration? = null
@@ -117,11 +124,19 @@ object LiveManager {
     private fun has(p: String) = ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED
 
     /** followers: unko 'glive' notif jayegi. Returns error ya null. */
-    suspend fun start(title: String, followers: List<String>): String? {
+    suspend fun start(
+        title: String,
+        followers: List<String>,
+        screenData: Intent? = null,
+        withCam: Boolean = true
+    ): String? {
         val me = uid ?: return "Please sign in first."
         if (busy || CallManager.busy) return "Finish your current call or live first."
         if (FirebaseAuth.getInstance().currentUser?.isEmailVerified != true) return "Verify your email first."
-        if (!has(Manifest.permission.RECORD_AUDIO) || !has(Manifest.permission.CAMERA)) return "Allow camera and microphone permission."
+        val needCam = screenData == null || withCam
+        if (!has(Manifest.permission.RECORD_AUDIO) || (needCam && !has(Manifest.permission.CAMERA))) {
+            return if (needCam) "Allow camera and microphone permission." else "Allow microphone permission."
+        }
         return try {
             val ref = db.collection("lives").document(me)
             val sid = System.currentTimeMillis().toString(36) + (1000..9999).random()
@@ -131,7 +146,7 @@ object LiveManager {
                     "hearts" to 0, "time" to FieldValue.serverTimestamp(), "beat" to System.currentTimeMillis()
                 )
             ).await()
-            begin(Sess(me, ref, true, sid))
+            begin(Sess(me, ref, true, sid), screenData, withCam)
             followers.take(30).forEach { f -> scope.launch { CallManager.notify(f, "glive") } }
             null
         } catch (e: Exception) {
@@ -154,7 +169,7 @@ object LiveManager {
         if (!fresh(info)) return "This live has ended."
         if (info!!.viewers.size >= MAXV && me !in info.viewers) return "This live is full right now."
         return try {
-            begin(Sess(host, ref, false, info.sid))
+            begin(Sess(host, ref, false, info.sid), null, true)
             ref.update("viewers", FieldValue.arrayUnion(me)).await()
             null
         } catch (e: Exception) {
@@ -163,24 +178,38 @@ object LiveManager {
         }
     }
 
-    private suspend fun begin(s: Sess) {
+    private suspend fun begin(s: Sess, screenData: Intent?, withCam: Boolean) {
         val me = uid!!
         sess = s
-        CallForegroundService.start(app, "Live", s.amHost)
+        val screenMode = s.amHost && screenData != null
+        s.screen = screenMode
+        s.camOn = true
+        CallForegroundService.start(app, "Live", s.amHost && (!screenMode || withCam), screenMode)
+        if (screenMode) {
+            // Android 14+: mediaProjection se pehle foreground service chalu honi chahiye
+            var n = 0
+            while (!CallForegroundService.active && n < 30) { delay(100); n++ }
+        }
         val ice = IceConfig.load(app)
         if (s.amHost) {
-            val lm = LocalMedia(app, true, false)
+            val lm = LocalMedia(app, true, false, screenData, withCam)
+            lm.onScreenStopped = { scope.launch { finish("end") } }
             lm.start()
             s.local = lm
             s.status = ""
-            s.mesh = PeerMesh(app, s.ref, me, lm, ice, scope, true, 450_000, { true }, object : MeshCallbacks {})
+            s.mesh = PeerMesh(app, s.ref, me, lm, ice, scope, true, if (screenMode) 900_000 else 450_000, { true }, object : MeshCallbacks {})
             s.beat = scope.launch {
                 while (true) { delay(25_000); s.ref.update("beat", System.currentTimeMillis()) }
             }
         } else {
             s.status = "Connecting to live…"
             s.mesh = PeerMesh(app, s.ref, me, null, ice, scope, false, 0, { false }, object : MeshCallbacks {
-                override fun onVideo(uid: String, track: VideoTrack?) { s.video = track; if (track != null) s.status = ""; publish(s) }
+                override fun onVideo(uid: String, track: VideoTrack?) {
+                    s.video = track
+                    if (track != null) { s.status = ""; s.screen = track.id() == "scr0" }
+                    publish(s)
+                }
+                override fun onCamVideo(uid: String, track: VideoTrack?) { s.cam = track; publish(s) }
                 override fun onState(uid: String, state: String) {
                     if (state == "failed") s.status = "Connection failed. Try again." else if (state == "connecting" && s.video == null) s.status = "Connecting to live…"
                     publish(s)
@@ -227,7 +256,8 @@ object LiveManager {
         if (sess !== s || s.ended) return
         _state.value = LiveState(
             s.host, s.amHost, s.title, s.viewers.size, s.hearts ?: 0L, s.status, s.mic, s.front,
-            s.chat.takeLast(30), if (s.amHost) s.local?.videoTrack else s.video
+            s.chat.takeLast(30), if (s.amHost) s.local?.videoTrack else s.video,
+            if (s.amHost) s.local?.camTrack else s.cam, s.screen, s.camOn
         )
     }
 
@@ -250,6 +280,12 @@ object LiveManager {
     fun toggleMic() {
         val s = sess ?: return
         s.mic = !s.mic; s.local?.setMic(s.mic); publish(s)
+    }
+
+    /** Screen-share me facecam on/off (host). */
+    fun toggleFacecam() {
+        val s = sess ?: return
+        s.camOn = !s.camOn; s.local?.setCam(s.camOn); publish(s)
     }
 
     fun flip() {

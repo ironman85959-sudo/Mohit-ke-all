@@ -278,9 +278,11 @@ object CallManager {
     }
 
     // ---------------- start / join ----------------
-    private fun precheck(kind: String): String? {
+    private fun precheck(kind: String, joiningId: String? = null): String? {
         if (uid == null) return "Please sign in first."
-        if (_active.value != null || _incoming.value != null || LiveManager.busy) return "You are already in a call or live."
+        // Jis incoming call ko hum uthane ja rahe hain, wo "busy" nahi maani jayegi
+        val otherIncoming = _incoming.value?.let { it.id != joiningId } ?: false
+        if (_active.value != null || otherIncoming || LiveManager.busy) return "You are already in a call or live."
         if (FirebaseAuth.getInstance().currentUser?.isEmailVerified != true) return "Verify your email first."
         fun has(p: String) = ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED
         if (!has(Manifest.permission.RECORD_AUDIO)) return "Allow microphone permission."
@@ -315,6 +317,8 @@ object CallManager {
             begin(Session(ref.id, ref, kind, gid, me, title, all.size > 2 || gid.isNotEmpty(), all), setOf(me), true)
             null
         } catch (e: Exception) {
+            // begin() beech me fail ho to session atka reh jata tha -> "already in a call"
+            if (session != null) end("ended")
             e.message ?: "Could not start the call."
         }
     }
@@ -325,7 +329,7 @@ object CallManager {
         val snap = runCatching { ref.get().await() }.getOrNull()
         if (snap == null || !snap.exists()) { decline(id); return "This call has ended." }
         val kind = snap.getString("kind") ?: "audio"
-        precheck(kind)?.let { return it }
+        precheck(kind, joiningId = id)?.let { return it }
         val joined = (snap.get("joined") as? List<*>)?.map { it.toString() } ?: emptyList()
         val cap = if (kind == "video") 6 else 8
         if (joined.size >= cap && me !in joined) { decline(id); return "This call is full." }

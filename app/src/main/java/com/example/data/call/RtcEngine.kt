@@ -1,6 +1,8 @@
 package com.example.data.call
 
 import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjection
 import com.example.R
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import org.webrtc.EglBase
 import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoCapturer
 import org.webrtc.VideoSource
@@ -130,8 +133,17 @@ object IceConfig {
     }
 }
 
-/** Local mic + camera. */
-class LocalMedia(private val ctx: Context, val withVideo: Boolean, private val small: Boolean) {
+/**
+ * Local mic + camera. Screen-share mode me: main track "scr0" = screen, facecam (optional) = "cam0".
+ * Normal mode me camera track "v0" (pehle jaisa).
+ */
+class LocalMedia(
+    private val ctx: Context,
+    val withVideo: Boolean,
+    private val small: Boolean,
+    private val screenData: Intent? = null,
+    private val withCam: Boolean = true
+) {
     private val f = RtcEngine.factory(ctx)
     private var audioSource: AudioSource? = null
     var audioTrack: AudioTrack? = null
@@ -139,28 +151,63 @@ class LocalMedia(private val ctx: Context, val withVideo: Boolean, private val s
     private var videoSource: VideoSource? = null
     var videoTrack: VideoTrack? = null
         private set
+    /** Sirf screen-share mode me: facecam ka alag track. */
+    var camTrack: VideoTrack? = null
+        private set
     private var capturer: VideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
+    private var screenCapturer: VideoCapturer? = null
+    private var screenHelper: SurfaceTextureHelper? = null
+    private var screenSource: VideoSource? = null
     var front = true
         private set
+    val isScreen: Boolean get() = screenData != null
+    /** User ne system se screen sharing band kar di. */
+    var onScreenStopped: (() -> Unit)? = null
 
-    fun start() {
-        audioSource = f.createAudioSource(MediaConstraints())
-        audioTrack = f.createAudioTrack("a0", audioSource)
-        if (!withVideo) return
+    private fun startCamera(trackId: String): VideoTrack? {
         val en = Camera2Enumerator(ctx)
-        val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) } ?: en.deviceNames.firstOrNull() ?: return
-        val cap = en.createCapturer(name, null) ?: return
+        val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) } ?: en.deviceNames.firstOrNull() ?: return null
+        val cap = en.createCapturer(name, null) ?: return null
         capturer = cap
         helper = SurfaceTextureHelper.create("cap", RtcEngine.eglBase.eglBaseContext)
         videoSource = f.createVideoSource(false)
         cap.initialize(helper, ctx, videoSource!!.capturerObserver)
         if (small) cap.startCapture(480, 360, 24) else cap.startCapture(640, 480, 24)
-        videoTrack = f.createVideoTrack("v0", videoSource)
+        return f.createVideoTrack(trackId, videoSource)
+    }
+
+    private fun startScreen(): VideoTrack? {
+        val data = screenData ?: return null
+        val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback() {
+            override fun onStop() { onScreenStopped?.invoke() }
+        })
+        screenCapturer = cap
+        screenHelper = SurfaceTextureHelper.create("scr", RtcEngine.eglBase.eglBaseContext)
+        screenSource = f.createVideoSource(true)
+        cap.initialize(screenHelper, ctx, screenSource!!.capturerObserver)
+        val dm = ctx.resources.displayMetrics
+        val w = 720
+        var h = (w * dm.heightPixels / dm.widthPixels.toFloat()).toInt()
+        h -= h % 2
+        cap.startCapture(w, h, 15)
+        return f.createVideoTrack("scr0", screenSource)
+    }
+
+    fun start() {
+        audioSource = f.createAudioSource(MediaConstraints())
+        audioTrack = f.createAudioTrack("a0", audioSource)
+        if (screenData != null) {
+            videoTrack = startScreen()
+            if (withCam) camTrack = startCamera("cam0")
+            return
+        }
+        if (!withVideo) return
+        videoTrack = startCamera("v0")
     }
 
     fun setMic(on: Boolean) { audioTrack?.setEnabled(on) }
-    fun setCam(on: Boolean) { videoTrack?.setEnabled(on) }
+    fun setCam(on: Boolean) { (if (screenData != null) camTrack else videoTrack)?.setEnabled(on) }
 
     fun flip(done: (Boolean) -> Unit) {
         (capturer as? CameraVideoCapturer)?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
@@ -170,13 +217,20 @@ class LocalMedia(private val ctx: Context, val withVideo: Boolean, private val s
     }
 
     fun stop() {
+        onScreenStopped = null
+        runCatching { screenCapturer?.stopCapture() }
+        runCatching { screenCapturer?.dispose() }
+        runCatching { screenHelper?.dispose() }
         runCatching { (capturer)?.stopCapture() }
         runCatching { capturer?.dispose() }
         runCatching { helper?.dispose() }
+        runCatching { camTrack?.dispose() }
         runCatching { videoTrack?.dispose() }
+        runCatching { screenSource?.dispose() }
         runCatching { videoSource?.dispose() }
         runCatching { audioTrack?.dispose() }
         runCatching { audioSource?.dispose() }
         capturer = null; helper = null; videoTrack = null; videoSource = null; audioTrack = null; audioSource = null
+        screenCapturer = null; screenHelper = null; screenSource = null; camTrack = null
     }
 }

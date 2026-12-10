@@ -29,6 +29,7 @@ import kotlin.coroutines.resumeWithException
 
 interface MeshCallbacks {
     fun onVideo(uid: String, track: VideoTrack?) {}
+    fun onCamVideo(uid: String, track: VideoTrack?) {}
     fun onState(uid: String, state: String) {}
     fun onPeerState(uid: String, mic: Boolean, cam: Boolean) {}
     fun onLost(uid: String) {}
@@ -132,7 +133,7 @@ class PeerMesh(
 
             override fun onTrack(t: RtpTransceiver?) {
                 val tr = t?.receiver?.track()
-                if (tr is VideoTrack) scope.launch { cb.onVideo(uid, tr) }
+                if (tr is VideoTrack) scope.launch { if (tr.id() == "cam0") cb.onCamVideo(uid, tr) else cb.onVideo(uid, tr) }
             }
 
             override fun onDataChannel(ch: DataChannel?) {
@@ -147,6 +148,7 @@ class PeerMesh(
         p.pc = factory.createPeerConnection(cfg, obs) ?: throw IllegalStateException("PeerConnection failed")
         local?.audioTrack?.let { p.pc.addTrack(it, listOf("s0")) }
         local?.videoTrack?.let { p.pc.addTrack(it, listOf("s0")) }
+        local?.camTrack?.let { p.pc.addTrack(it, listOf("s0")) }
         early.remove(uid)?.let { p.pending.addAll(it) }
         peers[uid] = p
         return p
@@ -301,7 +303,7 @@ class PeerMesh(
         runCatching { p.dc?.close() }
         runCatching { p.pc.close() }
         runCatching { p.pc.dispose() }
-        if (!quiet) cb.onVideo(uid, null)
+        if (!quiet) { cb.onVideo(uid, null); cb.onCamVideo(uid, null) }
     }
 
     fun close() {

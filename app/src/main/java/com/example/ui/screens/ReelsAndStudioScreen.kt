@@ -411,20 +411,57 @@ private fun ReelPlayerCard(
             .background(Color.Black)
             .clickable(onClick = onToggleMute)
     ) {
+        // BUG FIX (black screen): factory sirf ek baar chalta hai, isliye pehle isPlaying/muted
+        // purani value pe atak jate the. Ab hamesha latest value padhte hain.
+        val playingNow by androidx.compose.runtime.rememberUpdatedState(isPlaying)
+        val mutedNow by androidx.compose.runtime.rememberUpdatedState(muted)
+        val hasReelSound = !reel.soundUrl.isNullOrBlank()
+        val videoRef = remember { arrayOfNulls<VideoView>(1) }
+        val prepared = remember { booleanArrayOf(false) }
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        var appResumed by remember { mutableStateOf(true) }
+        DisposableEffect(lifecycleOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) appResumed = false
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) appResumed = true
+            }
+            lifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
+        // Page chhodte hi decoder free karo, warna kuch reels ke baad sab black ho jate hain
+        DisposableEffect(reel.id) {
+            onDispose {
+                runCatching { videoRef[0]?.stopPlayback() }
+                videoRef[0] = null
+                prepared[0] = false
+            }
+        }
+
         AndroidView(
             factory = { ctx ->
                 VideoView(ctx).apply {
-                    setVideoURI(Uri.parse(reel.videoUrl))
+                    videoRef[0] = this
+                    setZOrderMediaOverlay(false)
                     setOnPreparedListener { mp ->
+                        prepared[0] = true
                         mp.isLooping = true
-                        val vol = if (muted || !reel.soundUrl.isNullOrBlank()) 0f else 1f
+                        val vol = if (mutedNow || hasReelSound) 0f else 1f
                         mp.setVolume(vol, vol)
-                        if (isPlaying) start()
+                        // pehla frame dikhane ke liye (paused page pe black na rahe)
+                        if (playingNow) start() else seekTo(1)
                     }
+                    setOnErrorListener { _, _, _ ->
+                        // ek baar dobara try karo
+                        prepared[0] = false
+                        runCatching { setVideoURI(Uri.parse(reel.videoUrl)) }
+                        true
+                    }
+                    setVideoURI(Uri.parse(reel.videoUrl))
                 }
             },
             update = { vv ->
-                if (isPlaying) {
+                if (!prepared[0]) return@AndroidView
+                if (playingNow && appResumed) {
                     if (!vv.isPlaying) vv.start()
                 } else {
                     if (vv.isPlaying) vv.pause()

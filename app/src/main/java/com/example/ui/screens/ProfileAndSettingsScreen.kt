@@ -154,6 +154,15 @@ fun ProfileScreen(
 
     val canViewContent = isMe || !profile.privateProfile || vm.isFollowingUser(profile)
 
+    // Coin store: banner / theme / badges
+    val eco = remember { com.example.data.repository.EconomyRepository() }
+    val style by remember(profile.userId) { eco.observeStyle(profile.userId) }
+        .collectAsStateWithLifecycle(initialValue = com.example.data.model.ProfileStyle())
+    val storeItems by remember { eco.observeStore() }
+        .collectAsStateWithLifecycle(initialValue = emptyList<com.example.data.model.StoreItem>())
+    val bannerItem = storeItems.firstOrNull { it.id == style.bannerId && it.type == "banner" }
+    val themeItem = storeItems.firstOrNull { it.id == style.themeId && it.type == "theme" }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
@@ -175,13 +184,22 @@ fun ProfileScreen(
             val cardGlow = rememberGlowModifier(profile.glow, 22.dp, 14.dp)
             val btnGlow = rememberGlowModifier(profile.glow, 20.dp, 7.dp)
             val avGlow = rememberAvatarGlow(profile.glow)
+            val themeBg = if (themeItem != null) Modifier.background(themeBrush(themeItem), RoundedCornerShape(22.dp)) else Modifier
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth().then(cardGlow)
+                color = if (themeItem != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+                contentColor = if (themeItem != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                tonalElevation = if (themeItem != null) 0.dp else 1.dp,
+                modifier = Modifier.fillMaxWidth().then(cardGlow).then(themeBg)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (bannerItem != null) {
+                        coil.compose.AsyncImage(
+                            model = bannerItem.imageUrl, contentDescription = bannerItem.name,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,6 +221,21 @@ fun ProfileScreen(
                                 }
                                 if (profile.bio.isNotBlank()) {
                                     Text(profile.bio, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (style.premium || style.badges.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (style.premium) {
+                                            Text("💎 Premium", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.background(Color(0x33FFD740), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                        }
+                                        style.badges.forEach { b ->
+                                            Text(b, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                        }
+                                    }
                                 }
                                 if (profile.streak > 0) {
                                     Text("🔥 ${profile.streak} day dream streak", style = MaterialTheme.typography.labelSmall, color = FiltromAmber)
@@ -797,6 +830,8 @@ fun SettingsScreen(
         CallSettingsCard(modifier = Modifier.fillMaxWidth())
 
         VerifyRequestCard(vm = vm, modifier = Modifier.fillMaxWidth())
+
+        CoinStoreButton(vm = vm, modifier = Modifier.fillMaxWidth())
 
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {

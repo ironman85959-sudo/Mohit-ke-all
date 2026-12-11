@@ -2,6 +2,7 @@ package com.example.data.call
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.AudioAttributes
@@ -64,7 +65,8 @@ data class ActiveCall(
     val peers: List<PeerUi>,
     val joinedCount: Int,
     val amHost: Boolean,
-    val ringing: Boolean
+    val ringing: Boolean,
+    val sharing: Boolean = false
 )
 
 fun mmss(sec: Long): String = "%d:%02d".format(sec / 60, sec % 60)
@@ -111,6 +113,7 @@ object CallManager {
         var front = true
         var ended = false
         var ringing = false
+        var sharing = false
         val peers = HashMap<String, PeerUi>()
         var mesh: PeerMesh? = null
         var local: LocalMedia? = null
@@ -424,7 +427,7 @@ object CallManager {
         val peers = s.joined.filter { it != me }.map { u -> s.peers[u] ?: PeerUi(u) }
         _active.value = ActiveCall(
             s.id, s.kind, s.title, s.group, s.live, s.t0, s.mic, s.cam, s.speaker, s.front,
-            peers, s.joined.size, s.host == me, s.ringing
+            peers, s.joined.size, s.host == me, s.ringing, s.sharing
         )
     }
 
@@ -438,6 +441,34 @@ object CallManager {
         val s = session ?: return
         if (s.kind != "video") return
         s.cam = !s.cam; s.local?.setCam(s.cam); s.mesh?.broadcastState(); publish(s)
+    }
+
+    /** Video call me screen share shuru (MediaProjection result Intent chahiye). */
+    fun startScreenShare(data: Intent) {
+        val s = session ?: return
+        if (s.kind != "video" || s.sharing) return
+        scope.launch {
+            // Android 14+: mediaProjection type ke saath foreground service dobara start
+            CallForegroundService.start(app, s.title, true, true)
+            delay(700)
+            s.local?.onScreenStopped = { scope.launch { stopScreenShare() } }
+            if (s.local?.swapToScreen(data) == true) {
+                s.sharing = true
+                publish(s)
+            } else {
+                _messages.tryEmit("Screen share shuru nahi ho paya.")
+            }
+        }
+    }
+
+    fun stopScreenShare() {
+        val s = session ?: return
+        if (!s.sharing) return
+        s.local?.swapBackToCamera()
+        s.local?.setCam(s.cam)
+        s.sharing = false
+        CallForegroundService.start(app, s.title, true, false)
+        publish(s)
     }
 
     fun flipCamera() {

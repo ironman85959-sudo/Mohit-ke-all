@@ -206,6 +206,49 @@ class LocalMedia(
         videoTrack = startCamera("v0")
     }
 
+    private var swapped = false
+
+    /** Video call me camera ki jagah screen bhejo (same track, renegotiation nahi chahiye). */
+    fun swapToScreen(data: Intent): Boolean {
+        val src = videoSource ?: return false
+        if (swapped || screenData != null) return false
+        return try {
+            runCatching { capturer?.stopCapture() }
+            val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback() {
+                override fun onStop() { onScreenStopped?.invoke() }
+            })
+            screenHelper = SurfaceTextureHelper.create("scr", RtcEngine.eglBase.eglBaseContext)
+            cap.initialize(screenHelper, ctx, src.capturerObserver)
+            val dm = ctx.resources.displayMetrics
+            val w = 720
+            var h = (w * dm.heightPixels / dm.widthPixels.toFloat()).toInt()
+            h -= h % 2
+            cap.startCapture(w, h, 15)
+            screenCapturer = cap
+            swapped = true
+            videoTrack?.setEnabled(true)
+            true
+        } catch (e: Exception) {
+            runCatching { screenHelper?.dispose() }
+            screenHelper = null
+            runCatching { if (small) capturer?.startCapture(480, 360, 24) else capturer?.startCapture(640, 480, 24) }
+            false
+        }
+    }
+
+    /** Screen share band, camera wapas. */
+    fun swapBackToCamera() {
+        if (!swapped) return
+        onScreenStopped = null
+        runCatching { screenCapturer?.stopCapture() }
+        runCatching { screenCapturer?.dispose() }
+        runCatching { screenHelper?.dispose() }
+        screenCapturer = null
+        screenHelper = null
+        swapped = false
+        runCatching { if (small) capturer?.startCapture(480, 360, 24) else capturer?.startCapture(640, 480, 24) }
+    }
+
     fun setMic(on: Boolean) { audioTrack?.setEnabled(on) }
     fun setCam(on: Boolean) { (if (screenData != null) camTrack else videoTrack)?.setEnabled(on) }
 

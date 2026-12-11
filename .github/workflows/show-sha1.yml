@@ -1,0 +1,20 @@
+name: Show Release SHA-1
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Print SHA-1
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > k.jks
+          keytool -list -v -keystore k.jks -alias upload -storepass "$STORE_PASSWORD" | grep -E "SHA1|SHA256"

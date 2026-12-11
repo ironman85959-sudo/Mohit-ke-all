@@ -227,9 +227,29 @@ class FiltromViewModel(
         viewModelScope.launch { runCatching { mediaRepo.saveCloudinary(list, active) } }
     }
 
+    /** Coins / store / tasks / promotions (reelsState se pehle declare hona zaroori hai). */
+    val eco = com.example.data.repository.EconomyRepository()
+
+    /** Promote hui reels feed me har 3rd jagah upar aati hain. */
+    private fun promoOrder(list: List<ReelItem>, ids: Set<String>): List<ReelItem> {
+        if (ids.isEmpty()) return list
+        val promo = list.filter { it.id in ids }
+        if (promo.isEmpty()) return list
+        val rest = list.filter { it.id !in ids }
+        val out = ArrayList<ReelItem>(list.size)
+        var pi = 0
+        rest.forEachIndexed { i, r ->
+            if (i % 3 == 0 && pi < promo.size) out.add(promo[pi++])
+            out.add(r)
+        }
+        while (pi < promo.size) out.add(promo[pi++])
+        return out
+    }
+
     val reelsState: StateFlow<UiState<List<ReelItem>>> =
-        feedRepo.observeReels()
-            .toUiStateFlow()
+        kotlinx.coroutines.flow.combine(feedRepo.observeReels(), eco.observeActivePromoReelIds()) { reels, ids ->
+            promoOrder(reels, ids)
+        }.toUiStateFlow()
 
     val dreamsState: StateFlow<UiState<List<DreamItem>>> =
         feedRepo.observeDreams()
@@ -439,8 +459,10 @@ class FiltromViewModel(
 
     fun toggleFollow(target: UserProfile) {
         val me = currentProfile() ?: return
+        val wasFollowing = isFollowingUser(target)
         viewModelScope.launch {
             socialRepo.toggleFollow(me, target)
+                .onSuccess { if (!wasFollowing) bumpTask("follows") }
                 .onFailure { emitToast(it.message ?: "Action failed.") }
         }
     }
@@ -804,6 +826,7 @@ class FiltromViewModel(
                 .onSuccess {
                     notifyMentions(caption)
                     emitToast("Reel published!")
+                    bumpTask("posted")
                     onDone()
                 }
                 .onFailure { emitToast(it.message ?: "Reel publish failed.") }
@@ -825,6 +848,7 @@ class FiltromViewModel(
 
     fun markReelViewed(reel: ReelItem) {
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
+        if (reel.userId != currentUserId) bumpTask("reels")
     }
 
     fun addReelComment(reel: ReelItem, text: String) {
@@ -1100,9 +1124,35 @@ class FiltromViewModel(
     fun setDataSaver(enabled: Boolean) = viewModelScope.launch { appPrefs.setDataSaver(enabled) }
     fun addRecentSearch(q: String) = viewModelScope.launch { appPrefs.addRecentSearch(q) }
     fun clearRecentSearches() = viewModelScope.launch { appPrefs.clearRecentSearches() }
-    fun saveFlappyScore(s: Int) = viewModelScope.launch { appPrefs.updateFlappyBest(s) }
-    fun saveSnakeScore(s: Int) = viewModelScope.launch { appPrefs.updateSnakeBest(s) }
-    fun saveJetScore(s: Int) = viewModelScope.launch { appPrefs.updateJetBest(s) }
+    /** Coin task progress (reels / game / posted / follows). */
+    fun bumpTask(key: String) {
+        if (currentUserId.isBlank()) return
+        viewModelScope.launch { eco.bumpTask(currentUserId, key) }
+    }
+
+    /** Kisi bhi game ka score: monthly leaderboard + "play a game" task. */
+    fun submitGameScore(game: String, gameName: String, score: Int) {
+        val me = currentProfile() ?: return
+        bumpTask("game")
+        if (score <= 0) return
+        viewModelScope.launch { runCatching { eco.submitScore(currentUserId, me.name, game, gameName, score.toLong()) } }
+    }
+
+    fun saveFlappyScore(s: Int) = viewModelScope.launch {
+        val best = localPrefs.value.flappyBest
+        appPrefs.updateFlappyBest(s)
+        submitGameScore("flappy", "Flappy", if (s >= best) s else 0)
+    }
+    fun saveSnakeScore(s: Int) = viewModelScope.launch {
+        val best = localPrefs.value.snakeBest
+        appPrefs.updateSnakeBest(s)
+        submitGameScore("snake", "Snake", if (s >= best) s else 0)
+    }
+    fun saveJetScore(s: Int) = viewModelScope.launch {
+        val best = localPrefs.value.jetBest
+        appPrefs.updateJetBest(s)
+        submitGameScore("jet", "Fighter Jet", if (s >= best) s else 0)
+    }
     fun saveHamsterProgress(coins: Int, tapLevel: Int, autoLevel: Int) =
         viewModelScope.launch { appPrefs.saveHamsterProgress(coins, tapLevel, autoLevel) }
 

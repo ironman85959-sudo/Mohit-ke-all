@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "959893717312-s4r0tib8g0kn1qbqnobn9giuhohr6n8h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.filtrom.vrmkqp",
+            "certificate_hash": "c11319ba7b1dfe0251688a70c7ae4b5835f328d4"
+          }
+        },
+        {
           "client_id": "959893717312-i6a8ret55c03ss9jkqgm0biuemqhq99k.apps.googleusercontent.com",
           "client_type": 3
         }

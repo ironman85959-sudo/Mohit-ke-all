@@ -221,6 +221,7 @@ private fun FiltromMainScaffold(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),
                         actions = {
+                            CoinChip(vm = vm, modifier = Modifier.padding(end = 4.dp))
                             IconButton(
                                 onClick = {
                                     clearOverlays()

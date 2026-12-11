@@ -370,7 +370,7 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Rounded.SportsEsports, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Play 4 Offline Arcade Games", fontWeight = FontWeight.Bold)
+                            Text("Play Offline Arcade Games", fontWeight = FontWeight.Bold)
                         }
                     } else {
                         val following = vm.isFollowingUser(profile)
@@ -890,7 +890,7 @@ fun SettingsScreen(
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.SportsEsports, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Offline Arcade (4 Games)")
+            Text("Offline Arcade Games")
         }
 
         OutlinedButton(

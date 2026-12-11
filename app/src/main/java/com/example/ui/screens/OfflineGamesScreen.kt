@@ -138,15 +138,21 @@ fun OfflineGamesScreen(
                 initialAutoLvl = localPrefs.hamsterAutoLevel,
                 onSave = vm::saveHamsterProgress
             )
-            else -> HtmlGame(repo = repo, game = active)
+            else -> HtmlGame(repo = repo, game = active, onScore = { n -> vm.submitGameScore(active.id, active.name, n) })
         }
     }
+}
+
+/** JS se score: window.FiltromArcade.score(n) */
+class ArcadeBridge(private val onScore: (Int) -> Unit) {
+    @android.webkit.JavascriptInterface
+    fun score(n: Int) { onScore(n) }
 }
 
 /** Admin se add hui HTML game: pehli baar download, phir phone me save, offline WebView me chalti hai. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun HtmlGame(repo: GamesRepository, game: ArcadeGame) {
+private fun HtmlGame(repo: GamesRepository, game: ArcadeGame, onScore: (Int) -> Unit) {
     var attempt by remember(game.id) { mutableIntStateOf(0) }
     var html by remember(game.id, game.version, attempt) { mutableStateOf<String?>(null) }
     var error by remember(game.id, game.version, attempt) { mutableStateOf<String?>(null) }
@@ -171,6 +177,8 @@ private fun HtmlGame(repo: GamesRepository, game: ArcadeGame) {
                             settings.blockNetworkLoads = true
                             settings.mediaPlaybackRequiresUserGesture = false
                             settings.setSupportZoom(false)
+                            // HTML game score bhej sake: FiltromArcade.score(123)
+                            addJavascriptInterface(ArcadeBridge { n -> onScore(n) }, "FiltromArcade")
                             setBackgroundColor(android.graphics.Color.BLACK)
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true

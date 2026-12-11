@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +80,9 @@ fun CoinStoreButton(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val wallet by remember { eco.observeWallet(vm.currentUserId) }.collectAsStateWithLifecycle(initialValue = Wallet())
     var open by remember { mutableStateOf(false) }
     Button(onClick = { open = true }, modifier = modifier) {
-        Text("🪙 Coin Store  ·  ${wallet.coins} coins")
+        CoinIcon(18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text("Coin Store  ·  ${wallet.coins} coins")
     }
     if (open) CoinStoreDialog(vm = vm, eco = eco, onDismiss = { open = false })
 }
@@ -94,7 +97,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
     val storeItems by remember { eco.observeStore() }.collectAsStateWithLifecycle(initialValue = emptyList())
     LaunchedEffect(uid) { runCatching { eco.ensureWallet(uid); eco.ensureStyle(uid) } }
 
-    var tab by remember { mutableStateOf("Banners") }
+    var tab by remember { mutableStateOf("Earn") }
     var code by remember { mutableStateOf("") }
     var lbGame by remember { mutableStateOf("flappy") }
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
@@ -109,21 +112,28 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                 ) {
                     Column {
                         Text("Coin Store", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "🪙 ${wallet.coins} coins" + if (style.premium) "  ·  💎 Premium" else "",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CoinIcon(16.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                "${wallet.coins} coins" + if (style.premium) "  ·  💎 Premium" else "",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Banners", "Themes", "Coupon", "Leaderboard").forEach { t ->
+                    listOf("Earn", "Redeem", "Promote", "Banners", "Themes", "Coupon", "Leaderboard").forEach { t ->
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
 
                 when (tab) {
+                    "Earn" -> EarnTab(eco = eco, vm = vm, uid = uid, modifier = Modifier.weight(1f))
+                    "Redeem" -> RedeemTab(eco = eco, vm = vm, uid = uid, wallet = wallet, modifier = Modifier.weight(1f))
+                    "Promote" -> PromoteTab(eco = eco, vm = vm, uid = uid, wallet = wallet, modifier = Modifier.weight(1f))
                     "Banners", "Themes" -> {
                         val type = if (tab == "Banners") "banner" else "theme"
                         val list = storeItems.filter { it.type == type && it.active }
@@ -205,7 +215,7 @@ private fun StoreItemCard(
                 Column(Modifier.weight(1f)) {
                     Text(item.name, fontWeight = FontWeight.Bold)
                     Text(
-                        if (item.premium) "💎 Premium" else "🪙 ${item.price}",
+                        if (item.premium) "💎 Premium" else "${item.price} coins",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -231,12 +241,14 @@ private fun LeaderboardTab(
 ) {
     val m = remember { EconomyRepository.month() }
     val rows by remember { eco.observeLeaderboard(m) }.collectAsStateWithLifecycle(initialValue = emptyList<ScoreRow>())
-    val top = rows.filter { it.game == game }.sortedByDescending { it.score }.take(20)
+    val gameList = rows.map { it.game to it.gameName.ifBlank { it.game } }.distinct()
+    val cur = if (gameList.any { it.first == game }) game else (gameList.firstOrNull()?.first ?: game)
+    val top = rows.filter { it.game == cur }.sortedByDescending { it.score }.take(20)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Is mahine ka top ($m) · mahine ke top player ko ${EconomyRepository.MONTHLY_REWARD} coins + special badge!")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            EconomyRepository.GAMES.forEach { (id, label) ->
-                FilterChip(selected = game == id, onClick = { onGame(id) }, label = { Text(label) })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            gameList.forEach { (id, label) ->
+                FilterChip(selected = cur == id, onClick = { onGame(id) }, label = { Text(label) })
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -305,7 +317,9 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     var confirmAward by remember { mutableStateOf<ScoreRow?>(null) }
     val monthKey = EconomyRepository.month(monthOffset)
     val rows by remember(monthKey) { eco.observeLeaderboard(monthKey) }.collectAsStateWithLifecycle(initialValue = emptyList<ScoreRow>())
-    val top = rows.filter { it.game == lbGame }.sortedByDescending { it.score }.take(10)
+    val gameList = rows.map { it.game to it.gameName.ifBlank { it.game } }.distinct()
+    val curGame = if (gameList.any { it.first == lbGame }) lbGame else (gameList.firstOrNull()?.first ?: lbGame)
+    val top = rows.filter { it.game == curGame }.sortedByDescending { it.score }.take(10)
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
@@ -488,9 +502,9 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 FilterChip(selected = monthOffset == 0, onClick = { monthOffset = 0 }, label = { Text("This month") })
                 FilterChip(selected = monthOffset == -1, onClick = { monthOffset = -1 }, label = { Text("Last month") })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EconomyRepository.GAMES.forEach { (id, label) ->
-                    FilterChip(selected = lbGame == id, onClick = { lbGame = id }, label = { Text(label) })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                gameList.forEach { (id, label) ->
+                    FilterChip(selected = curGame == id, onClick = { lbGame = id }, label = { Text(label) })
                 }
             }
             Text("Month: $monthKey", style = MaterialTheme.typography.bodySmall)
@@ -501,7 +515,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     }
 
     confirmAward?.let { w ->
-        val label = EconomyRepository.GAMES.firstOrNull { it.first == lbGame }?.second ?: lbGame
+        val label = gameList.firstOrNull { it.first == curGame }?.second ?: curGame
         AlertDialog(
             onDismissRequest = { confirmAward = null },
             title = { Text("Award ${w.name}?") },
@@ -509,7 +523,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmAward = null
-                    scope.launch { toast(eco.adminAwardMonthly(monthKey, lbGame, label, w) ?: "Reward de diya 🏆") }
+                    scope.launch { toast(eco.adminAwardMonthly(monthKey, curGame, label, w) ?: "Reward de diya 🏆") }
                 }) { Text("Award") }
             },
             dismissButton = { TextButton(onClick = { confirmAward = null }) { Text("Cancel") } }
@@ -518,7 +532,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

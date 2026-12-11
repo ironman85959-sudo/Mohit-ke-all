@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.FlipCameraAndroid
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.ScreenShare
+import androidx.compose.material.icons.rounded.StopScreenShare
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
@@ -276,6 +278,11 @@ private fun ActiveCallDialog(a: ActiveCall, people: Map<String, Person>) {
     }
     val localVideo by CallManager.localVideo.collectAsStateWithLifecycle()
     val video = a.kind == "video"
+    val shareCtx = LocalContext.current
+    val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        if (r.resultCode == android.app.Activity.RESULT_OK && d != null) CallManager.startScreenShare(d)
+    }
     Dialog(onDismissRequest = {}, properties = fullScreen()) {
         KeepScreenOn()
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
@@ -316,6 +323,14 @@ private fun ActiveCallDialog(a: ActiveCall, people: Map<String, Person>) {
                     if (video) {
                         CtlBtn(a.cam, if (a.cam) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, "Camera") { CallManager.toggleCam() }
                         CtlBtn(true, Icons.Rounded.FlipCameraAndroid, "Flip") { CallManager.flipCamera() }
+                        CtlBtn(a.sharing, if (a.sharing) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare, "Share") {
+                            if (a.sharing) CallManager.stopScreenShare()
+                            else {
+                                val mpm = shareCtx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE)
+                                    as android.media.projection.MediaProjectionManager
+                                shareLauncher.launch(mpm.createScreenCaptureIntent())
+                            }
+                        }
                     }
                     CtlBtn(a.speaker, if (a.speaker) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, "Speaker") { CallManager.toggleSpeaker() }
                     RoundBtn(RedBtn, Icons.Rounded.CallEnd, "End call", 56) { CallManager.end("ended") }

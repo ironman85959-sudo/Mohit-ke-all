@@ -156,6 +156,15 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val coins = w.getLong("coins") ?: 0L
             val owned = strList(w.get("owned"))
             if (itemId in owned) return@Function "You already own this."
+            // Banner sirf diamonds se milta hai
+            if ((s.getString("type") ?: "banner") == "banner") {
+                val dRef = db.collection("dwallets").document(uid)
+                val have = tx.get(dRef).getLong("diamonds") ?: 0L
+                if (have < price) return@Function "${price - have} diamonds aur chahiye."
+                tx.update(dRef, mapOf("diamonds" to have - price, "lastBanner" to itemId))
+                tx.update(wRef, mapOf("owned" to (owned + itemId), "updatedAt" to FieldValue.serverTimestamp()))
+                return@Function null
+            }
             if (coins < price) return@Function "Not enough coins."
             tx.update(
                 wRef,
@@ -255,6 +264,26 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             )
             null
         }).await()
+        null
+    } catch (e: Exception) {
+        e.message ?: "Failed."
+    }
+
+    /** delta negative = diamonds kaatna. Balance 0 se neeche nahi jata. Naya balance toast me dikhta hai. */
+    suspend fun adminEditDiamonds(uid: String, delta: Long): String = try {
+        val now = db.runTransaction(Transaction.Function<Long> { tx ->
+            val ref = db.collection("dwallets").document(uid)
+            val v = maxOf(0L, (tx.get(ref).getLong("diamonds") ?: 0L) + delta)
+            tx.set(ref, mapOf("diamonds" to v), SetOptions.merge())
+            v
+        }).await()
+        "Ho gaya. Naya balance: $now diamonds"
+    } catch (e: Exception) {
+        e.message ?: "Failed."
+    }
+
+    suspend fun adminSetItemPrice(id: String, price: Long): String? = try {
+        db.collection("store").document(id).update("price", price).await()
         null
     } catch (e: Exception) {
         e.message ?: "Failed."

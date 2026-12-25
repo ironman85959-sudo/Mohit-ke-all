@@ -36,6 +36,11 @@ fun tr(key: String): String {
 }
 
 private val table: Map<String, Array<String>> = mapOf(
+    "People you may know" to arrayOf("आप इन्हें जानते होंगे", "Aap inhe jaante ho", "Personas que quizá conozcas", "Orang yang mungkin Anda kenal", "যাদের আপনি চিনতে পারেন"),
+    "mutual" to arrayOf("साझा दोस्त", "mutual", "en común", "teman bersama", "মিউচুয়াল"),
+    "Follows you" to arrayOf("आपको फ़ॉलो करते हैं", "Aapko follow karte hain", "Te sigue", "Mengikuti Anda", "আপনাকে ফলো করে"),
+    "Follow" to arrayOf("फ़ॉलो करें", "Follow karo", "Seguir", "Ikuti", "ফলো করুন"),
+    "Requested" to arrayOf("अनुरोध भेजा", "Request bheji", "Solicitado", "Diminta", "অনুরোধ পাঠানো"),
     "Search messages" to arrayOf("मैसेज खोजें", "Message dhoondo", "Buscar mensajes", "Cari pesan", "মেসেজ খুঁজুন"),
     "No messages found" to arrayOf("कोई मैसेज नहीं मिला", "Koi message nahi mila", "No se encontraron mensajes", "Pesan tidak ditemukan", "কোনো মেসেজ পাওয়া যায়নি"),
     "Real friends. Dreams. Stories. No bots." to arrayOf("असली दोस्त। सपने। स्टोरीज़। कोई बॉट नहीं।", "Asli dost. Sapne. Stories. Koi bot nahi.", "Amigos reales. Sueños. Historias. Sin bots.", "Teman asli. Impian. Cerita. Tanpa bot.", "আসল বন্ধু। স্বপ্ন। স্টোরি। কোনো বট নেই।"),

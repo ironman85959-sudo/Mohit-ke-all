@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,6 +119,21 @@ fun ExploreScreen(
         .sortedByDescending { it.likes.size + it.views.size }
         .take(8)
 
+    // Friend suggestions: jinhe mere doston ne follow kiya hai, ya jo mujhe follow karte hain
+    val myFollowing = users.firstOrNull { it.userId == vm.currentUserId }?.following?.toSet() ?: emptySet()
+    val myFriends = users.filter { it.userId in myFollowing }
+    val suggestions = users
+        .filter { it.userId != vm.currentUserId && it.userId !in myFollowing && it.userId !in blocked }
+        .filter { it.discoverable && !it.suspended }
+        .map { u ->
+            val mutual = myFriends.count { u.userId in it.following }
+            val followsMe = vm.currentUserId in u.following
+            Triple(u, mutual, followsMe)
+        }
+        .filter { it.second > 0 || it.third }
+        .sortedByDescending { it.second * 2 + if (it.third) 1 else 0 }
+        .take(10)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
@@ -175,6 +191,43 @@ fun ExploreScreen(
                             onClick = { query = itemText },
                             label = { Text(itemText) }
                         )
+                    }
+                }
+            }
+        }
+
+        if (cleanQuery.isEmpty() && suggestions.isNotEmpty()) {
+            item {
+                Text(tr("People you may know"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(suggestions, key = { it.first.userId }) { (u, mutual, _) ->
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.width(150.dp).clickable { onOpenProfile(u.userId) }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AvatarBadge(u.name, u.color, u.photoUrl, size = 48.dp)
+                                Text(u.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (mutual > 0) "$mutual " + tr("mutual") else tr("Follows you"),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                OutlinedButton(onClick = { vm.toggleFollow(u) }) {
+                                    Text(
+                                        tr(if (vm.currentUserId in u.requested) "Requested" else "Follow"),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

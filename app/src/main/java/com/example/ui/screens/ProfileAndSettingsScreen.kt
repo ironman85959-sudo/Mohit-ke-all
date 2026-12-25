@@ -886,6 +886,7 @@ fun SettingsScreen(
         VerifyRequestCard(vm = vm, modifier = Modifier.fillMaxWidth())
 
         CoinStoreButton(vm = vm, modifier = Modifier.fillMaxWidth())
+        DiamondShopButton(vm = vm)
 
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {

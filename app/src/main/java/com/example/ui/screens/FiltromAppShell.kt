@@ -123,10 +123,12 @@ fun FiltromRootApp() {
                         key = uid,
                         factory = FiltromViewModel.Factory(uid, context)
                     )
-                    FiltromMainScaffold(
-                        vm = vm,
-                        onSignedOut = { currentUid = auth.currentUser?.uid }
-                    )
+                    ShopTheme(uid) {
+                        FiltromMainScaffold(
+                            vm = vm,
+                            onSignedOut = { currentUid = auth.currentUser?.uid }
+                        )
+                    }
                 }
             }
             com.example.ui.components.UpdateGate()

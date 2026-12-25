@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,9 +173,10 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                     when {
                         claimed -> OutlinedButton(onClick = {}, enabled = false) { Text("Claimed ✓") }
                         ok -> Button(onClick = {
-                            scope.launch {
+                            val appCtx = ctx.applicationContext
+                            vm.viewModelScope.launch {
                                 val e = eco.claimTask(uid, t)
-                                Toast.makeText(ctx, e ?: "+${t.reward} coins mil gaye 🎉", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(appCtx, e ?: "+${t.reward} coins mil gaye 🎉", Toast.LENGTH_SHORT).show()
                             }
                         }) { Text("Claim") }
                         else -> OutlinedButton(onClick = {}, enabled = false) { Text("Pending") }

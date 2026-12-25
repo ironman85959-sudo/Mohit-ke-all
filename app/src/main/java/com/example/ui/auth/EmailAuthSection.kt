@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import com.example.util.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,19 +54,19 @@ fun EmailAuthSection(
         if (signUp) {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                label = { Text("Username") }, singleLine = true,
+                label = { Text(tr("Username")) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
         }
         OutlinedTextField(
             value = email, onValueChange = { email = it },
-            label = { Text("Email") }, singleLine = true,
+            label = { Text(tr("Email")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("Password") }, singleLine = true,
+            label = { Text(tr("Password")) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
@@ -142,7 +143,7 @@ fun EmailAuthSection(
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Forgot password?") }
+            ) { Text(tr("Forgot password?")) }
         }
 
         info?.let {

@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.example.util.AppLang.load(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
             FiltromRootApp()

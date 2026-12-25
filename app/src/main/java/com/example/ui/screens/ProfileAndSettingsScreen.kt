@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.util.AppLang
+import com.example.util.tr
 import androidx.compose.animation.core.animateFloat
 import android.content.Intent
 import android.net.Uri
@@ -281,7 +283,7 @@ fun ProfileScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         if (style.premium) {
-                                            Text("💎 Premium", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                            Text(tr("💎 Premium"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.background(Color(0x33FFD740), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                                         }
                                         style.badges.forEach { b ->
@@ -307,7 +309,7 @@ fun ProfileScreen(
                                         onClick = { activeMenu = false; vm.togglePrivateList("muted", profile.userId) }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Restrict comments") },
+                                        text = { Text(tr("Restrict comments")) },
                                         onClick = { activeMenu = false; vm.togglePrivateList("restricted", profile.userId) }
                                     )
                                     DropdownMenuItem(
@@ -315,7 +317,7 @@ fun ProfileScreen(
                                         onClick = { activeMenu = false; vm.togglePrivateList("blocked", profile.userId) }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Report user", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(tr("Report user"), color = MaterialTheme.colorScheme.error) },
                                         onClick = {
                                             activeMenu = false
                                             vm.submitReport("user", profile.userId, profile.userId, profile.name, "Profile report")
@@ -345,7 +347,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Edit")
+                                Text(tr("Edit"))
                             }
                             OutlinedButton(
                                 onClick = { showInsightsDialog = true },
@@ -353,7 +355,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Rounded.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Insights")
+                                Text(tr("Insights"))
                             }
                             OutlinedButton(
                                 onClick = { showInviteDialog = true },
@@ -361,7 +363,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("QR")
+                                Text(tr("QR"))
                             }
                         }
                         Button(
@@ -371,7 +373,7 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Rounded.SportsEsports, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Play Offline Arcade Games", fontWeight = FontWeight.Bold)
+                            Text(tr("Play Offline Arcade Games"), fontWeight = FontWeight.Bold)
                         }
                     } else {
                         val following = vm.isFollowingUser(profile)
@@ -393,7 +395,7 @@ fun ProfileScreen(
                                 onClick = { onMessageUser(profile.userId) },
                                 modifier = Modifier.weight(1f).then(btnGlow)
                             ) {
-                                Text("Message")
+                                Text(tr("Message"))
                             }
                         }
                     }
@@ -432,7 +434,7 @@ fun ProfileScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Rounded.Lock,
-                    title = "This account is private",
+                    title = tr("This account is private"),
                     subtitle = "Follow @${profile.name} to see their posts, highlights, and reels."
                 )
             }
@@ -442,7 +444,7 @@ fun ProfileScreen(
                     Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Posts (${userPosts.size})") })
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Reels (${userReels.size})") })
                     if (isMe) {
-                        Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Saved") })
+                        Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(tr("Saved")) })
                     }
                 }
             }
@@ -525,7 +527,7 @@ fun ProfileScreen(
                             FilterChip(
                                 selected = selectedFolderFilter == null,
                                 onClick = { selectedFolderFilter = null },
-                                label = { Text("All Saved") }
+                                label = { Text(tr("All Saved")) }
                             )
                             folderNames.forEach { fname ->
                                 FilterChip(
@@ -586,7 +588,7 @@ fun ProfileScreen(
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text("Edit Profile") },
+            title = { Text(tr("Edit Profile")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = {
@@ -594,14 +596,14 @@ fun ProfileScreen(
                     }) {
                         Text(if (pickedPhotoUri != null) "New Avatar Ready" else "Change Avatar Photo")
                     }
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("Username") }, singleLine = true)
-                    OutlinedTextField(value = bioInput, onValueChange = { bioInput = it }, label = { Text("Bio") }, maxLines = 3)
+                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(tr("Username")) }, singleLine = true)
+                    OutlinedTextField(value = bioInput, onValueChange = { bioInput = it }, label = { Text(tr("Bio")) }, maxLines = 3)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Private Account")
+                        Text(tr("Private Account"))
                         Switch(checked = privateInput, onCheckedChange = { privateInput = it })
                     }
                 }
@@ -610,9 +612,9 @@ fun ProfileScreen(
                 Button(onClick = {
                     vm.updateProfile(nameInput, bioInput, pickedPhotoUri, privateInput)
                     showEditDialog = false
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text(tr("Cancel")) } }
         )
     }
 
@@ -633,12 +635,12 @@ fun ProfileScreen(
         }
         AlertDialog(
             onDismissRequest = { showInsightsDialog = false },
-            title = { Text("Creator Insights") },
+            title = { Text(tr("Creator Insights")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Posts: ${userPosts.size}  ·  Reels: ${userReels.size}")
                     Text("Total Likes: $totalLikes  ·  Reel Views: $totalViews")
-                    Text("7-Day Engagement Trend", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("7-Day Engagement Trend"), style = MaterialTheme.typography.labelLarge)
                     Canvas(modifier = Modifier.fillMaxWidth().height(110.dp)) {
                         val maxVal = (barValues.maxOrNull() ?: 1).coerceAtLeast(1).toFloat()
                         val slot = size.width / barValues.size
@@ -654,7 +656,7 @@ fun ProfileScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showInsightsDialog = false }) { Text("Done") } }
+            confirmButton = { TextButton(onClick = { showInsightsDialog = false }) { Text(tr("Done")) } }
         )
     }
 
@@ -664,7 +666,7 @@ fun ProfileScreen(
         val inviteLink = com.example.util.AppLinks.userLink(profile.userId)
         AlertDialog(
             onDismissRequest = { showInviteDialog = false },
-            title = { Text("Invite to Filtrom") },
+            title = { Text(tr("Invite to Filtrom")) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -677,7 +679,7 @@ fun ProfileScreen(
                         OutlinedButton(onClick = {
                             clipboard.setText(AnnotatedString(inviteLink))
                             vm.emitToast("Invite link copied!")
-                        }) { Text("Copy Link") }
+                        }) { Text(tr("Copy Link")) }
                         Button(onClick = {
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 action = Intent.ACTION_SEND
@@ -688,12 +690,12 @@ fun ProfileScreen(
                         }) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Share")
+                            Text(tr("Share"))
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showInviteDialog = false }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { showInviteDialog = false }) { Text(tr("Close")) } }
         )
     }
 
@@ -720,9 +722,9 @@ fun ProfileScreen(
                         TextButton(onClick = {
                             vm.deleteHighlight(hl.id)
                             activeHighlight = null
-                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                        }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
                     }
-                    TextButton(onClick = { activeHighlight = null }) { Text("Close") }
+                    TextButton(onClick = { activeHighlight = null }) { Text(tr("Close")) }
                 }
             }
         )
@@ -776,19 +778,38 @@ fun SettingsScreen(
             IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
             }
-            Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Settings"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+
+        // Language
+        val langContext = androidx.compose.ui.platform.LocalContext.current
+        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Language"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                AppLang.options.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (code, name) ->
+                            FilterChip(
+                                selected = AppLang.code == code,
+                                onClick = { AppLang.set(langContext, code) },
+                                label = { Text(name) }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Appearance & Data
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Appearance & Data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Appearance & Data"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
                         FilterChip(
                             selected = localPrefs.darkMode == mode,
                             onClick = { vm.setDarkMode(mode) },
-                            label = { Text(label) }
+                            label = { Text(tr(label)) }
                         )
                     }
                 }
@@ -798,8 +819,8 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Data Saver Mode", style = MaterialTheme.typography.bodyMedium)
-                        Text("Lower upload photo quality", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Data Saver Mode"), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Lower upload photo quality"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = localPrefs.dataSaver, onCheckedChange = { vm.setDataSaver(it) })
                 }
@@ -810,34 +831,34 @@ fun SettingsScreen(
         if (prefs != null && me != null) {
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Privacy & Messaging", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Privacy & Messaging"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Private Account")
+                        Text(tr("Private Account"))
                         Switch(
                             checked = me.privateProfile,
                             onCheckedChange = { vm.updateProfile(me.name, me.bio, null, it) }
                         )
                     }
-                    Text("Who can message me:", style = MaterialTheme.typography.labelMedium)
+                    Text(tr("Who can message me:"), style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("all" to "Everyone", "fol" to "Following", "none" to "Nobody").forEach { (k, label) ->
                             FilterChip(
                                 selected = prefs.msgPolicy == k,
                                 onClick = { vm.updateMessagingSettings(k, prefs.showOnline, prefs.enableNotif) },
-                                label = { Text(label) }
+                                label = { Text(tr(label)) }
                             )
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Show Active Online Status")
+                        Text(tr("Show Active Online Status"))
                         Switch(checked = prefs.showOnline, onCheckedChange = { vm.updateMessagingSettings(prefs.msgPolicy, it, prefs.enableNotif) })
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Enable Activity Alerts")
+                        Text(tr("Enable Activity Alerts"))
                         Switch(checked = prefs.enableNotif, onCheckedChange = { vm.updateMessagingSettings(prefs.msgPolicy, prefs.showOnline, it) })
                     }
                 }
@@ -846,7 +867,7 @@ fun SettingsScreen(
             // Audience & Lists
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Safety & Lists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Safety & Lists"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedButton(onClick = { activeListManager = "closeFriends" }, modifier = Modifier.fillMaxWidth()) {
                         Text("Close Friends (${prefs.closeFriends.size})")
                     }
@@ -895,21 +916,21 @@ fun SettingsScreen(
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.SportsEsports, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Offline Arcade Games")
+            Text(tr("Offline Arcade Games"))
         }
 
         OutlinedButton(
             onClick = { vm.signOut(onSignedOut) },
             modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
         ) {
-            Text("Log Out")
+            Text(tr("Log Out"))
         }
 
         TextButton(
             onClick = { showDeleteConfirm = true },
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
-            Text("Delete Account", color = MaterialTheme.colorScheme.error)
+            Text(tr("Delete Account"), color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -940,7 +961,7 @@ fun SettingsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { activeListManager = null }) { Text("Done") } }
+            confirmButton = { TextButton(onClick = { activeListManager = null }) { Text(tr("Done")) } }
         )
     }
 
@@ -948,55 +969,55 @@ fun SettingsScreen(
         var newWord by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showWordFilterDialog = false },
-            title = { Text("Hidden Comment Words") },
+            title = { Text(tr("Hidden Comment Words")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(value = newWord, onValueChange = { newWord = it }, placeholder = { Text("Word to block") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = newWord, onValueChange = { newWord = it }, placeholder = { Text(tr("Word to block")) }, modifier = Modifier.weight(1f), singleLine = true)
                         Button(onClick = {
                             vm.addCommentFilterWord(newWord)
                             newWord = ""
-                        }) { Text("Add") }
+                        }) { Text(tr("Add")) }
                     }
                     prefs.commentFilterWords.forEach { w ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(w)
-                            TextButton(onClick = { vm.removeCommentFilterWord(w) }) { Text("Remove") }
+                            TextButton(onClick = { vm.removeCommentFilterWord(w) }) { Text(tr("Remove")) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showWordFilterDialog = false }) { Text("Done") } }
+            confirmButton = { TextButton(onClick = { showWordFilterDialog = false }) { Text(tr("Done")) } }
         )
     }
 
     if (showArchiveDialog) {
         AlertDialog(
             onDismissRequest = { showArchiveDialog = false },
-            title = { Text("Archived Posts") },
+            title = { Text(tr("Archived Posts")) },
             text = {
                 LazyColumn(modifier = Modifier.height(240.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (archived.isEmpty()) {
-                        item { Text("No archived posts.") }
+                        item { Text(tr("No archived posts.")) }
                     } else {
                         items(archived, key = { it.id }) { p ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(p.text.ifBlank { "Photo post" }, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { vm.setPostArchived(p.id, false) }) { Text("Restore") }
+                                TextButton(onClick = { vm.setPostArchived(p.id, false) }) { Text(tr("Restore")) }
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showArchiveDialog = false }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { showArchiveDialog = false }) { Text(tr("Close")) } }
         )
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete Account?") },
-            text = { Text("This deletes your Filtrom profile and signs you out.") },
+            title = { Text(tr("Delete Account?")) },
+            text = { Text(tr("This deletes your Filtrom profile and signs you out.")) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1004,9 +1025,9 @@ fun SettingsScreen(
                         vm.deleteAccount(onSignedOut)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = FiltromRed)
-                ) { Text("Delete") }
+                ) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text(tr("Cancel")) } }
         )
     }
 }

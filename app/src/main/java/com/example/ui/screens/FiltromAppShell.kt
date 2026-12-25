@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -271,13 +272,13 @@ private fun FiltromMainScaffold(
                                     val iconVec = if (selected) tab.selectedIcon else tab.unselectedIcon
                                     if (idx == 3 && unreadChats > 0) {
                                         BadgedBox(badge = { Badge { Text("$unreadChats") } }) {
-                                            Icon(iconVec, contentDescription = tab.label)
+                                            Icon(iconVec, contentDescription = tr(tab.label))
                                         }
                                     } else {
-                                        Icon(iconVec, contentDescription = tab.label)
+                                        Icon(iconVec, contentDescription = tr(tab.label))
                                     }
                                 },
-                                label = { Text(tab.label, maxLines = 1) },
+                                label = { Text(tr(tab.label), maxLines = 1) },
                                 modifier = Modifier.testTag(tab.tag)
                             )
                         }
@@ -303,10 +304,10 @@ private fun FiltromMainScaffold(
                                 icon = {
                                     Icon(
                                         if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                        contentDescription = tr(tab.label)
                                     )
                                 },
-                                label = { Text(tab.label) },
+                                label = { Text(tr(tab.label)) },
                                 modifier = Modifier.testTag(tab.tag)
                             )
                         }

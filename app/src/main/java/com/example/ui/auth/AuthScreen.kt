@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import com.example.util.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -136,7 +136,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(6.dp))
 
                 Text(
-                    text = stringResource(R.string.brand_tagline),
+                    text = tr("Real friends. Dreams. Stories. No bots."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -159,7 +159,7 @@ fun AuthScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "I confirm I am at least 10 years old",
+                        text = tr("I confirm I am at least 10 years old"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -218,7 +218,7 @@ fun AuthScreen(
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.signing_in))
+                        Text(tr("Signing in…"))
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
@@ -227,7 +227,7 @@ fun AuthScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.sign_in_google),
+                            text = tr("Continue with Google"),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

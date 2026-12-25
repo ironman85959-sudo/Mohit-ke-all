@@ -24,7 +24,7 @@ fun initAds(context: Context) {
     MobileAds.initialize(context.applicationContext)
 }
 
-private const val FEED_BANNER = "ca-app-pub-9430602064687665/4764682298"
+private const val FEED_BANNER = "ca-app-pub-9430602064687665/5858272118"
 private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
 
 /** Debug build me hamesha Google ka test ad, taaki account safe rahe. */

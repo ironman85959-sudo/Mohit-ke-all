@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -76,6 +78,7 @@ import com.example.ui.theme.FiltromEmerald
 import com.example.ui.theme.FiltromRed
 import com.example.ui.viewmodel.FiltromViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -158,9 +161,15 @@ private fun HtmlGame(repo: GamesRepository, game: ArcadeGame, onScore: (Int) -> 
     var error by remember(game.id, game.version, attempt) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(game.id, game.version, attempt) {
-        repo.loadHtml(game)
-            .onSuccess { html = it }
-            .onFailure { error = it.message ?: "Game load nahi hui." }
+        // Network atak jaye to spinner hamesha na ghoome
+        val result = withTimeoutOrNull(20_000L) { repo.loadHtml(game) }
+        if (result == null) {
+            error = "Time out. Internet check karke Retry dabao."
+        } else {
+            result
+                .onSuccess { html = it }
+                .onFailure { error = it.message ?: "Game load nahi hui." }
+        }
     }
 
     Surface(shape = RoundedCornerShape(22.dp), color = Color.Black, modifier = Modifier.fillMaxSize()) {
@@ -170,11 +179,17 @@ private fun HtmlGame(repo: GamesRepository, game: ArcadeGame, onScore: (Int) -> 
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // Size na do to kai games 0 height par khaali/kaali dikhti hain
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
-                            settings.blockNetworkLoads = true
+                            // CDN se script/image lene wali games bhi load ho sakein
+                            settings.blockNetworkLoads = false
+                            webChromeClient = WebChromeClient()
                             settings.mediaPlaybackRequiresUserGesture = false
                             settings.setSupportZoom(false)
                             // HTML game score bhej sake: FiltromArcade.score(123)

@@ -224,6 +224,8 @@ private fun FiltromMainScaffold(
                         ),
                         actions = {
                             CoinChip(vm = vm, modifier = Modifier.padding(end = 4.dp))
+                            DiamondChip(vm = vm)
+                            StoreIconButton(vm = vm)
                             IconButton(
                                 onClick = {
                                     clearOverlays()

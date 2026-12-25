@@ -70,6 +70,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
     var reason by remember { mutableStateOf("Violation of community rules") }
     var pendingDelete by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
+    val payPending = pendingPayments()
     val q = query.trim().lowercase()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -87,8 +88,9 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("Users", "Content", "Reports", "Strikes", "Games", "Economy", "Redeems", "Promo", "Updates", "Storage").forEach { t ->
+                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Redeems", "Promo", "Updates", "Storage").forEach { t ->
                         val label = when {
+                            t == "Payments" && payPending > 0 -> "Payments 🔔$payPending"
                             t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
                             t == "Users" && verifyReq.isNotEmpty() -> "Users 🔔${verifyReq.size}"
                             else -> t
@@ -108,6 +110,10 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                 }
 
                 when (tab) {
+                    "Payments" -> {
+                        AdminPaymentsCard(vm = vm, modifier = Modifier.weight(1f).fillMaxWidth())
+                    }
+
                     "Users" -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("All", "Suspended").forEach { f ->

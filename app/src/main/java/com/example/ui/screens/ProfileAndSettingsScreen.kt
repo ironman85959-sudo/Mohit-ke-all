@@ -874,7 +874,10 @@ fun SettingsScreen(
             androidx.compose.material3.Button(
                 onClick = { showAdminPanel = true },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Open Admin Panel") }
+            ) {
+                val pending = pendingPayments()
+                Text(if (pending > 0) "Open Admin Panel  ·  🔔 $pending payment" else "Open Admin Panel")
+            }
             if (showAdminPanel) AdminPanelDialog(vm = vm, onDismiss = { showAdminPanel = false })
             AdminStorageCard(vm = vm, modifier = Modifier.fillMaxWidth())
         }
@@ -886,7 +889,7 @@ fun SettingsScreen(
         VerifyRequestCard(vm = vm, modifier = Modifier.fillMaxWidth())
 
         CoinStoreButton(vm = vm, modifier = Modifier.fillMaxWidth())
-        DiamondShopButton(vm = vm)
+        StoreButton(vm = vm)
 
         // Offline Arcade & Account
         Button(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {

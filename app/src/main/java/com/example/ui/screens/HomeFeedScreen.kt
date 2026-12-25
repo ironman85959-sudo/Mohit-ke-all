@@ -562,6 +562,7 @@ fun HomeFeedScreen(
                         )
                     }
                 } else {
+                    item(key = "feed_ad") { com.example.ui.components.AdBanner() }
                     items(visiblePosts, key = { it.id }) { post ->
                         val isSaved = "post_${post.id}" in (prefs?.savedKeys ?: emptyList())
                         val isPinned = post.id in (me?.pins ?: emptyList())

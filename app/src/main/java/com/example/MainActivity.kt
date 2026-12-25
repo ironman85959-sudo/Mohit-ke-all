@@ -13,6 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.example.util.AppLang.load(this)
+        com.example.ui.components.initAds(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
             FiltromRootApp()

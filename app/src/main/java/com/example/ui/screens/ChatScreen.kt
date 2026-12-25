@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Search
+import com.example.util.tr
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
@@ -432,6 +434,10 @@ private fun DirectChatConversation(
 ) {
     val context = LocalContext.current
     val messages by vm.activeDirectMessages.collectAsStateWithLifecycle()
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val shownMessages = if (!searchOpen || searchQuery.isBlank()) messages
+        else messages.filter { !it.viewOnce && it.text.contains(searchQuery.trim(), ignoreCase = true) }
     val busy by vm.busy.collectAsStateWithLifecycle()
 
     LaunchedEffect(chatId) { vm.watchDirectChat(chatId) }
@@ -597,6 +603,9 @@ private fun DirectChatConversation(
                             }
                         }
                     }
+                    IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
+                        Icon(Icons.Rounded.Search, contentDescription = tr("Search messages"))
+                    }
                     IconButton(onClick = { startCall("audio", listOf(vm.currentUserId, peerUid), "", peer?.name ?: "Friend") }) {
                         Icon(Icons.Rounded.Call, contentDescription = "Audio call")
                     }
@@ -607,12 +616,25 @@ private fun DirectChatConversation(
             }
         }
 
+        if (searchOpen) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(tr("Search messages")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            if (searchQuery.isNotBlank() && shownMessages.isEmpty()) {
+                Text(tr("No messages found"), modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
-            items(messages, key = { it.id }) { msg ->
+            items(shownMessages, key = { it.id }) { msg ->
                 val isMine = msg.senderId == vm.currentUserId
                 var showReactBar by remember { mutableStateOf(false) }
 
@@ -893,6 +915,10 @@ private fun GroupConversationView(
     modifier: Modifier = Modifier
 ) {
     val messages by vm.activeGroupMessages.collectAsStateWithLifecycle()
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val shownMessages = if (!searchOpen || searchQuery.isBlank()) messages
+        else messages.filter { it.text.contains(searchQuery.trim(), ignoreCase = true) }
     val busy by vm.busy.collectAsStateWithLifecycle()
 
     LaunchedEffect(group.id) { vm.watchGroupChat(group.id) }
@@ -929,6 +955,9 @@ private fun GroupConversationView(
                     }
                 }
                 Row {
+                    IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
+                        Icon(Icons.Rounded.Search, contentDescription = tr("Search messages"))
+                    }
                     IconButton(onClick = { groupCall("audio") }) {
                         Icon(Icons.Rounded.Call, contentDescription = "Group audio call")
                     }
@@ -954,12 +983,25 @@ private fun GroupConversationView(
             }
         }
 
+        if (searchOpen) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(tr("Search messages")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            if (searchQuery.isNotBlank() && shownMessages.isEmpty()) {
+                Text(tr("No messages found"), modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
-            items(messages, key = { it.id }) { msg ->
+            items(shownMessages, key = { it.id }) { msg ->
                 val isMine = msg.senderId == vm.currentUserId
                 Column(
                     modifier = Modifier.fillMaxWidth(),

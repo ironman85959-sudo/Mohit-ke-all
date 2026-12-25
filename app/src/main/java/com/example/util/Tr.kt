@@ -36,6 +36,8 @@ fun tr(key: String): String {
 }
 
 private val table: Map<String, Array<String>> = mapOf(
+    "Search messages" to arrayOf("मैसेज खोजें", "Message dhoondo", "Buscar mensajes", "Cari pesan", "মেসেজ খুঁজুন"),
+    "No messages found" to arrayOf("कोई मैसेज नहीं मिला", "Koi message nahi mila", "No se encontraron mensajes", "Pesan tidak ditemukan", "কোনো মেসেজ পাওয়া যায়নি"),
     "Real friends. Dreams. Stories. No bots." to arrayOf("असली दोस्त। सपने। स्टोरीज़। कोई बॉट नहीं।", "Asli dost. Sapne. Stories. Koi bot nahi.", "Amigos reales. Sueños. Historias. Sin bots.", "Teman asli. Impian. Cerita. Tanpa bot.", "আসল বন্ধু। স্বপ্ন। স্টোরি। কোনো বট নেই।"),
     "Signing in…" to arrayOf("साइन इन हो रहा है…", "Sign in ho raha hai…", "Iniciando sesión…", "Sedang masuk…", "সাইন ইন হচ্ছে…"),
     "Continue with Google" to arrayOf("Google से जारी रखें", "Google se aage badho", "Continuar con Google", "Lanjutkan dengan Google", "Google দিয়ে চালিয়ে যান"),

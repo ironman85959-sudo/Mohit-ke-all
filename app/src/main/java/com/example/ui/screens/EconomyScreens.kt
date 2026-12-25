@@ -82,7 +82,7 @@ fun CoinStoreButton(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     Button(onClick = { open = true }, modifier = modifier) {
         CoinIcon(18.dp)
         Spacer(Modifier.width(8.dp))
-        Text("Coin Store  ·  ${wallet.coins} coins")
+        Text("Shop  ·  ${wallet.coins} coins")
     }
     if (open) CoinStoreDialog(vm = vm, eco = eco, onDismiss = { open = false })
 }
@@ -97,7 +97,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
     val storeItems by remember { eco.observeStore() }.collectAsStateWithLifecycle(initialValue = emptyList())
     LaunchedEffect(uid) { runCatching { eco.ensureWallet(uid); eco.ensureStyle(uid) } }
 
-    var tab by remember { mutableStateOf("Earn") }
+    var tab by remember { mutableStateOf("Banners") }
     var code by remember { mutableStateOf("") }
     var lbGame by remember { mutableStateOf("flappy") }
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
@@ -111,7 +111,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Coin Store", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Shop", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CoinIcon(16.dp)
                             Spacer(Modifier.width(5.dp))
@@ -128,7 +128,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Earn", "Redeem", "Promote", "Banners", "Themes", "Coupon", "Leaderboard").forEach { t ->
+                    listOf("Banners", "Themes", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t) })
                     }
                 }
@@ -136,7 +136,10 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
 
                 when (tab) {
                     "Earn" -> EarnTab(eco = eco, vm = vm, uid = uid, modifier = Modifier.weight(1f))
-                    "Redeem" -> RedeemTab(eco = eco, vm = vm, uid = uid, wallet = wallet, modifier = Modifier.weight(1f))
+                    "Diamonds" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Diamonds kharido aur app themes yahan se lo.")
+                        StoreButton(vm)
+                    }
                     "Promote" -> PromoteTab(eco = eco, vm = vm, uid = uid, wallet = wallet, modifier = Modifier.weight(1f))
                     "Banners", "Themes" -> {
                         val type = if (tab == "Banners") "banner" else "theme"
@@ -180,7 +183,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                                     val (err, got) = eco.redeemCoupon(uid, code)
                                     if (err == null) { toast("+$got coins mil gaye 🎉"); code = "" } else toast(err)
                                 }
-                            }) { Text("Redeem") }
+                            }) { Text("Apply") }
                         }
                     }
 

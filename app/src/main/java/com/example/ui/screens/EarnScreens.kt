@@ -148,7 +148,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(
-                "Tasks poore karo, coins kamao. Roz ke tasks har din naye ho jate hain. 1400 coins = ₹10 redeem code!",
+                "Tasks poore karo, coins kamao. Roz ke tasks har din naye ho jate hain. Coins se Shop me cheezein kharido!",
                 style = MaterialTheme.typography.bodyMedium
             )
         }

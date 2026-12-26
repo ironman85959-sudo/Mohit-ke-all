@@ -23,13 +23,11 @@ private suspend fun sendGift(to: String, kind: String, amount: Long): String {
             val mine = db.collection(col).document(from)
             val theirs = db.collection(col).document(to)
             val a = tx.get(mine)
-            val b = tx.get(theirs)
             val have = a.getLong(kind) ?: 0L
             if (have < amount) return@runTransaction "Itne $kind nahi hain."
-            if (!b.exists()) return@runTransaction "Is user ka $kind wallet abhi nahi bana."
             tx.set(gift, mapOf("from" to from, "to" to to, "kind" to kind, "amount" to amount, "at" to FieldValue.serverTimestamp()))
             tx.update(mine, mapOf(kind to have - amount, "lastGift" to gift.id))
-            tx.update(theirs, mapOf(kind to (b.getLong(kind) ?: 0L) + amount, "lastGift" to gift.id))
+            tx.update(theirs, mapOf(kind to FieldValue.increment(amount), "lastGift" to gift.id))
             "Gift bhej diya!"
         }.await()
     } catch (e: Exception) {

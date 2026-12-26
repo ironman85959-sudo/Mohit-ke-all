@@ -1,0 +1,14 @@
+name: Invite rules
+on:
+  push:
+    branches: [new-package-name]
+    paths: ['.github/workflows/invite-rules.yml']
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - run: TOKEN=$(gcloud auth print-access-token) python3 .github/invite_rules.py

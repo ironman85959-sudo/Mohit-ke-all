@@ -981,6 +981,7 @@ fun SettingsScreen(
                 confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } }
             )
         }
+        InviteButton()
         val historyContext = androidx.compose.ui.platform.LocalContext.current
         var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         TextButton(onClick = { showHistory = true }) { Text("Recently Watched") }

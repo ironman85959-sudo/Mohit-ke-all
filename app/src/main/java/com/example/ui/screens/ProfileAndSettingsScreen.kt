@@ -602,6 +602,17 @@ fun ProfileScreen(
         var bioInput by remember(me.bio) { mutableStateOf(me.bio) }
         var privateInput by remember(me.privateProfile) { mutableStateOf(me.privateProfile) }
         var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+        // Screen par DD-MM, database me MM-DD
+        var birthdayInput by remember(me.birthday) {
+            mutableStateOf(me.birthday.split("-").reversed().joinToString("-"))
+        }
+        val birthdayMatch = Regex("(\\d{1,2})-(\\d{1,2})").matchEntire(birthdayInput.trim())
+        val birthdayValue = birthdayMatch?.let {
+            val day = it.groupValues[1].toInt()
+            val month = it.groupValues[2].toInt()
+            val maxDay = listOf(31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31).getOrNull(month - 1) ?: 0
+            if (day in 1..maxDay) String.format(java.util.Locale.US, "%02d-%02d", month, day) else null
+        } ?: if (birthdayInput.isBlank()) "" else null
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) pickedPhotoUri = uri
         }

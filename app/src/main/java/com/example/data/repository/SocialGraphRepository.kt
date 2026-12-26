@@ -150,7 +150,8 @@ class SocialGraphRepository(
         name: String,
         bio: String,
         photoUrl: String?,
-        privateProfile: Boolean
+        privateProfile: Boolean,
+        birthday: String? = null
     ): Result<Unit> = runSafe(OperationType.UPDATE, "users/profile") {
         val uid = requireUid()
         val cleanName = name.trim().take(30)
@@ -159,6 +160,7 @@ class SocialGraphRepository(
             "name" to cleanName,
             "bio" to bio.trim().take(220),
             "privateProfile" to privateProfile,
+            "birthday" to birthday,
             "updatedAt" to FieldValue.serverTimestamp()
         )
         if (photoUrl != null) {

@@ -53,7 +53,9 @@ data class UserProfile(
     val strikeAt: Timestamp? = null,
     val reason: String = "",
     val verified: Boolean = false,
-    val glow: Boolean = false
+    val glow: Boolean = false,
+    /** "MM-dd" (saal save nahi hota). */
+    val birthday: String = ""
 )
 
 @Keep

@@ -445,14 +445,14 @@ class FiltromViewModel(
         }
     }
 
-    fun updateProfile(name: String, bio: String, photoUri: Uri?, privateProfile: Boolean) {
+    fun updateProfile(name: String, bio: String, photoUri: Uri?, privateProfile: Boolean, birthday: String? = null) {
         if (!checkSafety(name) || !checkSafety(bio)) return
         viewModelScope.launch {
             _busy.value = true
             val photoUrl = if (photoUri != null) {
                 mediaRepo.uploadImageUri(photoUri, localPrefs.value.dataSaver).getOrNull()
             } else null
-            socialRepo.updateProfile(name, bio, photoUrl, privateProfile)
+            socialRepo.updateProfile(name, bio, photoUrl, privateProfile, birthday)
                 .onSuccess { emitToast("Profile updated.") }
                 .onFailure { emitToast(it.message ?: "Update failed.") }
             _busy.value = false

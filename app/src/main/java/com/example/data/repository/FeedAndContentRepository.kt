@@ -520,6 +520,7 @@ class FeedAndContentRepository(
             videoUrl = video,
             thumbUrl = (d["thumb"] ?: d["thumbUrl"]) as? String,
             caption = d["caption"] as? String ?: "",
+            description = d["description"] as? String ?: "",
             filterName = d["filterName"] as? String,
             overlaySummary = d["overlaySummary"] as? String,
             soundName = (snd?.get("name") as? String) ?: d["soundName"] as? String,
@@ -635,6 +636,17 @@ class FeedAndContentRepository(
                 )
             )
             batch.commit().await()
+        }
+
+    suspend fun updateReel(reelId: String, caption: String, description: String): Result<Unit> =
+        runSafe(OperationType.UPDATE, "reels/$reelId") {
+            db.collection("reels").document(reelId).update(
+                mapOf(
+                    "caption" to caption.trim().take(500),
+                    "description" to description.trim().take(2000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
         }
 
     suspend fun deleteReel(reelId: String): Result<Unit> =

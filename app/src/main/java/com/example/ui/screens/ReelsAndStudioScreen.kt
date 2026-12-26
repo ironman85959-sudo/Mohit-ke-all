@@ -239,7 +239,8 @@ fun ReelsScreen(
                                 studioPresetSoundUrl = soundLink
                                 showStudio = true
                             },
-                            onDelete = { vm.deleteReel(reel.id) }
+                            onDelete = { vm.deleteReel(reel.id) },
+                            onEdit = { caption, description -> vm.editReel(reel.id, caption, description) }
                         )
                     }
                 }
@@ -387,8 +388,45 @@ private fun ReelPlayerCard(
     onShare: () -> Unit,
     onSave: () -> Unit,
     onUseSound: (String, String?) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: (String, String) -> Unit
 ) {
+    var editing by remember(reel.id) { mutableStateOf(false) }
+    var showMore by remember(reel.id) { mutableStateOf(false) }
+    if (editing) {
+        var newCaption by remember { mutableStateOf(reel.caption) }
+        var newDescription by remember { mutableStateOf(reel.description) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Edit reel") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newCaption,
+                        onValueChange = { newCaption = it.take(500) },
+                        label = { Text("Caption (#hashtags)") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newDescription,
+                        onValueChange = { newDescription = it.take(2000) },
+                        label = { Text("Description") },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onEdit(newCaption, newDescription)
+                    editing = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
+        )
+    }
     val liked = currentUserId in reel.likes
     val isMine = reel.userId == currentUserId
 
@@ -570,6 +608,16 @@ private fun ReelPlayerCard(
                 if (reel.caption.isNotBlank()) {
                     Text(reel.caption, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                 }
+                if (reel.description.isNotBlank()) {
+                    Text(
+                        reel.description,
+                        color = Color.LightGray,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = if (showMore) 8 else 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable { showMore = !showMore }
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${reel.views.size} views", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     reel.soundName?.let { snd ->
@@ -628,6 +676,7 @@ private fun ReelPlayerCard(
                     )
                 }
                 if (isMine) {
+                    TextButton(onClick = { editing = true }) { Text("✏️ Edit", color = Color.White) }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reel", tint = Color.White)
                     }

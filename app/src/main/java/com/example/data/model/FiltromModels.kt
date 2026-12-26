@@ -178,6 +178,7 @@ data class ReelItem(
     val soundName: String? = null,
     val soundUrl: String? = null,
     val published: Boolean = true,
+    val description: String = "",
     val likes: List<String> = emptyList(),
     val views: List<String> = emptyList(),
     val commentsCount: Int = 0,

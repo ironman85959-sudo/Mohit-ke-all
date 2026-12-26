@@ -883,6 +883,15 @@ class FiltromViewModel(
         }
     }
 
+    fun editReel(reelId: String, caption: String, description: String) {
+        if (!checkSafety("$caption $description")) return
+        viewModelScope.launch {
+            feedRepo.updateReel(reelId, caption, description)
+                .onSuccess { emitToast("Reel updated.") }
+                .onFailure { emitToast(it.message ?: "Reel update failed.") }
+        }
+    }
+
     fun deleteReel(reelId: String) {
         viewModelScope.launch {
             feedRepo.deleteReel(reelId).onSuccess { emitToast("Reel deleted.") }

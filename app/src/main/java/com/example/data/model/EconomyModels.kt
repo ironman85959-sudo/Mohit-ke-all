@@ -56,29 +56,6 @@ data class TaskProgress(
     val follows: Long = 0L
 )
 
-/** redeemOffers/{id}: "coins dekar Rs ka redeem code" (admin set karta hai) */
-data class RedeemOffer(
-    val id: String,
-    val rupees: Long,
-    val coins: Long,
-    val label: String,
-    val expiresAt: Long,
-    val active: Boolean
-)
-
-/** redeemRequests/{id} */
-data class RedeemRequest(
-    val id: String,
-    val uid: String,
-    val name: String,
-    val offerId: String,
-    val rupees: Long,
-    val coins: Long,
-    val status: String,   // pending | sent | rejected
-    val code: String,
-    val createdAt: Long
-)
-
 /** promoPlans/{id}: reel promote karne ke packages (admin custom amount) */
 data class PromoPlan(
     val id: String,

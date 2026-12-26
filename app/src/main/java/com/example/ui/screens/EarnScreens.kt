@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,9 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -56,8 +52,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.PromoPlan
 import com.example.data.model.Promotion
-import com.example.data.model.RedeemOffer
-import com.example.data.model.RedeemRequest
 import com.example.data.model.TaskDef
 import com.example.data.model.TaskProgress
 import com.example.data.model.UiState
@@ -188,94 +182,6 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
 }
 
 // =====================================================================================
-//  USER: Redeem tab
-// =====================================================================================
-
-@Composable
-fun RedeemTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet: Wallet, modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val clip = LocalClipboardManager.current
-    val offers by remember { eco.observeOffers() }.collectAsStateWithLifecycle(initialValue = emptyList<RedeemOffer>())
-    val reqs by remember { eco.observeMyRequests(uid) }.collectAsStateWithLifecycle(initialValue = emptyList<RedeemRequest>())
-    val now = System.currentTimeMillis()
-    val live = offers.filter { it.active && (it.expiresAt == 0L || it.expiresAt > now) }
-    var confirm by remember { mutableStateOf<RedeemOffer?>(null) }
-
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Coins dekar redeem code lo. Request ke baad code 24 ghante me bheja jata hai.") }
-        if (live.isEmpty()) item { Text("Abhi koi redeem offer nahi hai.") }
-        items(live, key = { it.id }) { o ->
-            Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("₹${o.rupees} redeem code", fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CoinIcon(14.dp)
-                                Spacer(Modifier.width(4.dp))
-                                Text("${o.coins} coins", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            if (o.label.isNotBlank()) Text(o.label, style = MaterialTheme.typography.bodySmall)
-                            if (o.expiresAt > 0L) {
-                                Text(
-                                    "⏳ Limited time · " + DateFormat.getDateInstance().format(Date(o.expiresAt)) + " tak",
-                                    style = MaterialTheme.typography.labelSmall, color = Color(0xFFE65100)
-                                )
-                            }
-                        }
-                        Button(enabled = wallet.coins >= o.coins, onClick = { confirm = o }) { Text("Redeem") }
-                    }
-                    LinearProgressIndicator(
-                        progress = { (wallet.coins.toFloat() / o.coins.toFloat()).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("${minOf(wallet.coins, o.coins)} / ${o.coins}", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-        if (reqs.isNotEmpty()) item { Text("Meri requests", fontWeight = FontWeight.Bold) }
-        items(reqs, key = { it.id }) { r ->
-            Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("₹${r.rupees} code · ${r.coins} coins", fontWeight = FontWeight.Bold)
-                    when (r.status) {
-                        "sent" -> {
-                            Text("✅ Aapka redeem code:", style = MaterialTheme.typography.bodySmall)
-                            Text(r.code, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                            OutlinedButton(onClick = {
-                                clip.setText(AnnotatedString(r.code))
-                                Toast.makeText(ctx, "Code copy ho gaya", Toast.LENGTH_SHORT).show()
-                            }) { Text("Copy code") }
-                        }
-                        "rejected" -> Text("❌ Request reject hui. Coins wapas wallet me aa gaye.")
-                        else -> Text("⏳ Please wait: aapka redeem code 24 ghante ke andar bhej diya jayega.")
-                    }
-                }
-            }
-        }
-    }
-
-    confirm?.let { o ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("₹${o.rupees} code lena hai?") },
-            text = { Text("${o.coins} coins kat jayenge. Code 24 ghante me milega.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    scope.launch {
-                        val e = eco.requestRedeem(uid, vm.currentProfile()?.name ?: "user", o.id)
-                        Toast.makeText(ctx, e ?: "Request bhej di gayi ✔ 24 ghante me code milega.", Toast.LENGTH_LONG).show()
-                    }
-                }) { Text("Haan, redeem") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
-        )
-    }
-}
-
-// =====================================================================================
 //  USER: Promote reel tab
 // =====================================================================================
 
@@ -357,122 +263,6 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
         )
-    }
-}
-
-// =====================================================================================
-//  ADMIN: Redeem requests + offers
-// =====================================================================================
-
-@Composable
-fun AdminRedeemCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
-    if (!vm.isAdmin()) return
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val eco = remember { EconomyRepository() }
-    val reqs by remember { eco.observeAllRequests() }.collectAsStateWithLifecycle(initialValue = emptyList<RedeemRequest>())
-    val offers by remember { eco.observeOffers() }.collectAsStateWithLifecycle(initialValue = emptyList<RedeemOffer>())
-    val codes = remember { mutableStateMapOf<String, String>() }
-    fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
-
-    var oRupees by remember { mutableStateOf("") }
-    var oCoins by remember { mutableStateOf("") }
-    var oLabel by remember { mutableStateOf("") }
-    var oDays by remember { mutableStateOf("0") }
-
-    val pending = reqs.filter { it.status == "pending" }
-    val done = reqs.filter { it.status != "pending" }.take(15)
-
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Section("🎁 Redeem requests (${pending.size} pending)") {
-            if (pending.isEmpty()) Text("Koi pending request nahi.")
-            pending.forEach { r ->
-                Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("₹${r.rupees} · ${r.coins} coins · @${r.name}", fontWeight = FontWeight.Bold)
-                        Text(
-                            DateFormat.getDateTimeInstance().format(Date(r.createdAt)) + "  ·  uid: " + r.uid.take(8),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        OutlinedTextField(
-                            value = codes[r.id] ?: "", onValueChange = { codes[r.id] = it },
-                            label = { Text("Redeem code yahan paste karo") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                scope.launch {
-                                    val e = eco.adminSendCode(r.id, codes[r.id] ?: "")
-                                    toast(e ?: "Code user ko bhej diya ✔")
-                                    if (e == null) codes.remove(r.id)
-                                }
-                            }) { Text("Send") }
-                            OutlinedButton(onClick = {
-                                scope.launch { toast(eco.adminRejectRequest(r.id) ?: "Reject + coins wapas") }
-                            }) { Text("Reject & refund") }
-                        }
-                    }
-                }
-            }
-            if (done.isNotEmpty()) {
-                Text("Pichli requests", fontWeight = FontWeight.Bold)
-                done.forEach { r ->
-                    Text(
-                        (if (r.status == "sent") "✅ " else "❌ ") + "₹${r.rupees} · @${r.name}" +
-                            if (r.status == "sent") " · ${r.code}" else " · rejected",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-
-        Section("💸 Redeem offers (coins → ₹ code)") {
-            Text("Custom amount/offer banao. 'Days' bharoge to limited-time offer banega.", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = oRupees, onValueChange = { oRupees = it.filter { c -> c.isDigit() }.take(6) }, label = { Text("₹") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = oCoins, onValueChange = { oCoins = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Coins") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = oDays, onValueChange = { oDays = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Days (0=always)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-            }
-            OutlinedTextField(
-                value = oLabel, onValueChange = { oLabel = it.take(40) }, label = { Text("Label (jaise Diwali offer)") },
-                singleLine = true, modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    scope.launch {
-                        val e = eco.adminSaveOffer(oRupees.toLongOrNull() ?: 0L, oCoins.toLongOrNull() ?: 0L, oLabel, oDays.toIntOrNull() ?: 0)
-                        toast(e ?: "Offer add ho gaya ✔")
-                        if (e == null) { oRupees = ""; oCoins = ""; oLabel = "" }
-                    }
-                }) { Text("Add offer") }
-                OutlinedButton(onClick = {
-                    scope.launch { toast(eco.adminSeedOffers() ?: "Default offers add ho gaye") }
-                }) { Text("Add default offers") }
-            }
-            offers.forEach { o ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("₹${o.rupees} = ${o.coins} coins" + if (!o.active) " (OFF)" else "", fontWeight = FontWeight.Bold)
-                        Text(
-                            (if (o.label.isNotBlank()) o.label + " · " else "") +
-                                (if (o.expiresAt > 0L) "till " + DateFormat.getDateInstance().format(Date(o.expiresAt)) else "always"),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminSetOfferActive(o.id, !o.active) } } }) { Text(if (o.active) "Off" else "On") }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminDeleteOffer(o.id) } } }) { Text("Delete") }
-                }
-            }
-        }
     }
 }
 

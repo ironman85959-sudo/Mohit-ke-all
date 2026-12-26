@@ -339,21 +339,6 @@ service cloud.firestore {
         && d.coins == r.coins + cl.reward;
     }
 
-    function ecoRedeemWalletOk(uid) {
-      let d = request.resource.data;
-      let r = resource.data;
-      let rid = d.lastRedeem;
-      let rq = getAfter(/databases/$(db)/documents/redeemRequests/$(rid)).data;
-      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastRedeem', 'updatedAt'])
-        && rid is string
-        && !exists(/databases/$(db)/documents/redeemRequests/$(rid))
-        && existsAfter(/databases/$(db)/documents/redeemRequests/$(rid))
-        && rq.uid == uid
-        && rq.status == 'pending'
-        && d.coins == r.coins - rq.coins
-        && d.coins >= 0;
-    }
-
     function ecoPromoWalletOk(uid) {
       let d = request.resource.data;
       let r = resource.data;
@@ -377,7 +362,6 @@ service cloud.firestore {
         && request.resource.data.owned.size() == 0;
       allow create, update, delete: if ecoIsAdmin();
       allow update: if ecoSigned() && request.auth.uid == uid && ecoTaskWalletOk(uid);
-      allow update: if ecoSigned() && request.auth.uid == uid && ecoRedeemWalletOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoPurchaseOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoCouponWalletOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoPromoWalletOk(uid);
@@ -465,27 +449,6 @@ service cloud.firestore {
               ? request.resource.data.period == ecoDayNow()
               : request.resource.data.period == 'once');
       allow delete: if ecoIsAdmin();
-    }
-
-    match /redeemOffers/{oid} {
-      allow read: if ecoSigned();
-      allow write: if ecoIsAdmin();
-    }
-
-    match /redeemRequests/{rid} {
-      allow get, list: if ecoSigned() && (ecoIsAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if ecoSigned()
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'offerId', 'rupees', 'coins', 'status', 'code', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.code == ''
-        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.active == true
-        && (get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt == 0
-            || get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt > request.time.toMillis())
-        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.coins == request.resource.data.coins
-        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.rupees == request.resource.data.rupees
-        && getAfter(/databases/$(db)/documents/wallets/$(request.auth.uid)).data.lastRedeem == rid;
-      allow update, delete: if ecoIsAdmin();
     }
 
     match /promoPlans/{pid} {

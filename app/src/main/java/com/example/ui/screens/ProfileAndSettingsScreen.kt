@@ -947,6 +947,27 @@ fun SettingsScreen(
             Text(tr("Log Out"))
         }
 
+        val statsReels by vm.reelsState.collectAsStateWithLifecycle()
+        val statsPosts by vm.postsState.collectAsStateWithLifecycle()
+        val myReels = (statsReels as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        val myPosts = (statsPosts as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        var showStats by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showStats = true }) { Text("Creator Stats") }
+        if (showStats) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showStats = false },
+                title = { Text("Creator Stats") },
+                text = {
+                    Text(
+                        "Reels: ${myReels.size}\n" +
+                            "Reel views: ${myReels.sumOf { it.views.size }}\n" +
+                            "Reel likes: ${myReels.sumOf { it.likes.size }}\n" +
+                            "Posts: ${myPosts.size}"
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } }
+            )
+        }
         val historyContext = androidx.compose.ui.platform.LocalContext.current
         var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         TextButton(onClick = { showHistory = true }) { Text("Recently Watched") }

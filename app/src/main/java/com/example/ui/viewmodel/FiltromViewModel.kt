@@ -847,6 +847,7 @@ class FiltromViewModel(
     }
 
     fun markReelViewed(reel: ReelItem) {
+        com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
         if (reel.userId != currentUserId) bumpTask("reels")
     }
@@ -1170,7 +1171,11 @@ class FiltromViewModel(
     fun deleteAccount(onDone: () -> Unit) {
         viewModelScope.launch {
             _busy.value = true
-            socialRepo.deleteAccountDocuments()
+            if (socialRepo.deleteAccountDocuments().isFailure) {
+                _busy.value = false
+                emitToast("Account poora delete nahi hua. Dobara login karke try karo.")
+                return@launch
+            }
             val helper = CredentialAuthHelper(context)
             helper.signOutSafely {
                 subJob?.cancel()

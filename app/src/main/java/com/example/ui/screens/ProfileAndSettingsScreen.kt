@@ -946,6 +946,34 @@ fun SettingsScreen(
             Text(tr("Log Out"))
         }
 
+        val historyContext = androidx.compose.ui.platform.LocalContext.current
+        var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showHistory = true }) { Text("Recently Watched") }
+        if (showHistory) {
+            val items = com.example.data.local.WatchHistory.list(historyContext)
+            val opener = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showHistory = false },
+                title = { Text("Recently Watched") },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        if (items.isEmpty()) item { Text("Abhi kuch nahi dekha.") }
+                        items(items.size) { i ->
+                            TextButton(onClick = { opener.openUri(items[i].url) }) {
+                                Text("${i + 1}. Reel by ${items[i].author}")
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } },
+                dismissButton = {
+                    TextButton(onClick = {
+                        com.example.data.local.WatchHistory.clear(historyContext)
+                        showHistory = false
+                    }) { Text("Clear") }
+                }
+            )
+        }
         val legalLinks = androidx.compose.ui.platform.LocalUriHandler.current
         TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/privacy.html") }) {
             Text("Privacy Policy")

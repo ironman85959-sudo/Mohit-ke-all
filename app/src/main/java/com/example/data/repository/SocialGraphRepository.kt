@@ -372,9 +372,18 @@ class SocialGraphRepository(
     suspend fun deleteAccountDocuments(): Result<Unit> =
         runSafe(OperationType.DELETE, "users/deleteAll") {
             val uid = requireUid()
+            // Apna saara content pehle hatao (userId ya uid dono field)
+            for (name in listOf("posts", "reels", "stories", "highlights", "dreams")) {
+                for (field in listOf("userId", "uid")) {
+                    db.collection(name).whereEqualTo(field, uid).get().await()
+                        .documents.forEach { it.reference.delete().await() }
+                }
+            }
             // Clean up user profile & private prefs
             db.collection("users").document(uid).collection("private").document("prefs").delete().await()
             db.collection("users").document(uid).delete().await()
+            // Login record; purana session ho to Firebase mana kar sakta hai
+            auth.currentUser?.delete()?.await()
         }
 
     private suspend inline fun <T> runSafe(

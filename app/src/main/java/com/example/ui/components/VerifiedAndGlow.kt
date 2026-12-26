@@ -144,6 +144,11 @@ fun rememberGlowModifier(enabled: Boolean, corner: Dp, radius: Dp = 12.dp): Modi
         0.35f, 1f,
         infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse"
     )
+    // Border par daudti hui roshni (comet)
+    val run by t.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "run"
+    )
     return Modifier.drawBehind {
         val c1 = Color.hsv(hue, 0.8f, 1f)
         val c2 = Color.hsv((hue + 120f) % 360f, 0.8f, 1f)
@@ -157,6 +162,11 @@ fun rememberGlowModifier(enabled: Boolean, corner: Dp, radius: Dp = 12.dp): Modi
         // bahar ki taraf extra soft bloom
         drawRoundRect(brush = brush, cornerRadius = cr, alpha = pulse * 0.10f, style = Stroke(width = rp * 3.2f))
         drawRoundRect(brush = brush, cornerRadius = cr, alpha = 0.95f, style = Stroke(width = 3.dp.toPx()))
+        val around = 2f * (size.width + size.height) - (8f - 2f * Math.PI.toFloat()) * cr.x
+        val dash = floatArrayOf(around * 0.14f, around * 0.36f)
+        val effect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(dash, around * (1f - run))
+        drawRoundRect(color = Color.White, cornerRadius = cr, alpha = 0.35f, style = Stroke(width = 9.dp.toPx(), pathEffect = effect))
+        drawRoundRect(color = Color.White, cornerRadius = cr, alpha = 0.95f, style = Stroke(width = 2.5.dp.toPx(), pathEffect = effect))
     }
 }
 

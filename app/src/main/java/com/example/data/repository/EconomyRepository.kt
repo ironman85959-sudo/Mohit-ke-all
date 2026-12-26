@@ -157,7 +157,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val owned = strList(w.get("owned"))
             if (itemId in owned) return@Function "You already own this."
             // Banner sirf diamonds se milta hai
-            if ((s.getString("type") ?: "banner") == "banner") {
+            if (s.getString("type") == "theme") return@Function "Themes coins se nahi milti."
+            if ((s.getString("type") ?: "banner") == "banner" && !itemId.startsWith("pack_coin_")) {
                 val dRef = db.collection("dwallets").document(uid)
                 val have = tx.get(dRef).getLong("diamonds") ?: 0L
                 if (have < price) return@Function "${price - have} diamonds aur chahiye."

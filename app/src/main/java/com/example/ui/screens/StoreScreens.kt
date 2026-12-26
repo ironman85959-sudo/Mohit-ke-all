@@ -405,9 +405,9 @@ private fun ProductCard(item: StoreItem, owned: Boolean, equipped: Boolean, onBu
                     Text(item.name, fontWeight = FontWeight.ExtraBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (owned) Text("Aapka hai ✔", style = MaterialTheme.typography.bodySmall)
-                        else if (item.premium) Text("👑 Admin gift", style = MaterialTheme.typography.bodySmall)
+                        else if (item.premium || item.type == "theme") Text("👑 Premium", style = MaterialTheme.typography.bodySmall)
                         else {
-                            if (item.type == "banner") DiamondIcon(16.dp) else CoinIcon(16.dp)
+                            if (item.id.startsWith("pack_coin_")) CoinIcon(16.dp) else DiamondIcon(16.dp)
                             Spacer(Modifier.width(4.dp))
                             Text("${item.price}", fontWeight = FontWeight.Bold)
                         }
@@ -416,7 +416,7 @@ private fun ProductCard(item: StoreItem, owned: Boolean, equipped: Boolean, onBu
                 when {
                     equipped -> OutlinedButton(onClick = { onEquip(false) }) { Text("Hatao") }
                     owned -> Button(onClick = { onEquip(true) }) { Text("Lagao") }
-                    !item.premium -> Button(onClick = onBuy) { Text("Kharido") }
+                    !item.premium && item.type != "theme" -> Button(onClick = onBuy) { Text("Kharido") }
                 }
             }
         }

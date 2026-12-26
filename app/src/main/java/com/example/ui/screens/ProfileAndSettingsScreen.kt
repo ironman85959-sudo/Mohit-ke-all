@@ -213,16 +213,36 @@ fun ProfileScreen(
                         ),
                         label = "bannerZoomValue"
                     )
+                    // Banner par chalti hui chamak
+                    val shine by zoomAnim.animateFloat(
+                        initialValue = -0.6f,
+                        targetValue = 1.8f,
+                        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                            animation = androidx.compose.animation.core.tween(
+                                durationMillis = 3800,
+                                easing = androidx.compose.animation.core.LinearEasing
+                            )
+                        ),
+                        label = "bannerShine"
+                    )
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .height(190.dp)
+                            .height(210.dp)
                             .graphicsLayer {
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
                             .drawWithContent {
                                 drawContent()
+                                val x = size.width * shine
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color.Transparent, Color.White.copy(alpha = 0.32f), Color.Transparent),
+                                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                                        end = androidx.compose.ui.geometry.Offset(x + size.width * 0.35f, size.height * 0.6f)
+                                    )
+                                )
                                 drawRect(
                                     brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                                         0f to Color.Black,
@@ -251,7 +271,7 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier.padding(
                         start = 16.dp, end = 16.dp, bottom = 16.dp,
-                        top = if (bannerItem != null) 120.dp else 16.dp
+                        top = if (bannerItem != null) 136.dp else 16.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

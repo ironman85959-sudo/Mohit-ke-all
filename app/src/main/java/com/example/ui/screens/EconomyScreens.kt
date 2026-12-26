@@ -67,20 +67,46 @@ private const val BANNER_BASE =
     "https://raw.githubusercontent.com/ironman85959-sudo/Mohit-ke-all/main/store-banners/"
 
 private val STARTER_PACK = listOf(
-    StoreItem(id = "pack_theme_midnight", type = "theme", name = "Midnight", price = 100, c1 = "#0F0C29", c2 = "#302B63", accent = "#FFD740"),
-    StoreItem(id = "pack_theme_mango", type = "theme", name = "Mango", price = 100, c1 = "#F7971E", c2 = "#FFD200", accent = "#3A1C00"),
-    StoreItem(id = "pack_theme_mint", type = "theme", name = "Mint", price = 150, c1 = "#11998E", c2 = "#38EF7D", accent = "#FFFFFF"),
-    StoreItem(id = "pack_theme_berry", type = "theme", name = "Berry", price = 150, c1 = "#8E2DE2", c2 = "#4A00E0", accent = "#FFE082"),
-    StoreItem(id = "pack_theme_flame", type = "theme", name = "Flame", price = 200, c1 = "#CB2D3E", c2 = "#EF473A", accent = "#FFF3B0"),
-    StoreItem(id = "pack_theme_steel", type = "theme", name = "Steel", price = 200, c1 = "#232526", c2 = "#414345", accent = "#80D8FF"),
-    StoreItem(id = "pack_theme_peacock", type = "theme", name = "Peacock", price = 250, c1 = "#004D40", c2 = "#1565C0", accent = "#B2FF59"),
-    StoreItem(id = "pack_theme_blush", type = "theme", name = "Blush", price = 250, c1 = "#DD5E89", c2 = "#F7BB97", accent = "#4A0A24"),
+    StoreItem(id = "pack_theme_midnight", type = "theme", name = "Midnight", price = 100, c1 = "#0F0C29", c2 = "#302B63", accent = "#FFD740", premium = true),
+    StoreItem(id = "pack_theme_mango", type = "theme", name = "Mango", price = 100, c1 = "#F7971E", c2 = "#FFD200", accent = "#3A1C00", premium = true),
+    StoreItem(id = "pack_theme_mint", type = "theme", name = "Mint", price = 150, c1 = "#11998E", c2 = "#38EF7D", accent = "#FFFFFF", premium = true),
+    StoreItem(id = "pack_theme_berry", type = "theme", name = "Berry", price = 150, c1 = "#8E2DE2", c2 = "#4A00E0", accent = "#FFE082", premium = true),
+    StoreItem(id = "pack_theme_flame", type = "theme", name = "Flame", price = 200, c1 = "#CB2D3E", c2 = "#EF473A", accent = "#FFF3B0", premium = true),
+    StoreItem(id = "pack_theme_steel", type = "theme", name = "Steel", price = 200, c1 = "#232526", c2 = "#414345", accent = "#80D8FF", premium = true),
+    StoreItem(id = "pack_theme_peacock", type = "theme", name = "Peacock", price = 250, c1 = "#004D40", c2 = "#1565C0", accent = "#B2FF59", premium = true),
+    StoreItem(id = "pack_theme_blush", type = "theme", name = "Blush", price = 250, c1 = "#DD5E89", c2 = "#F7BB97", accent = "#4A0A24", premium = true),
     StoreItem(id = "pack_banner_aurora", type = "banner", name = "Aurora", price = 60, imageUrl = BANNER_BASE + "aurora.jpg"),
     StoreItem(id = "pack_banner_sunrise", type = "banner", name = "Sunrise", price = 60, imageUrl = BANNER_BASE + "sunrise.jpg"),
     StoreItem(id = "pack_banner_galaxy", type = "banner", name = "Galaxy", price = 80, imageUrl = BANNER_BASE + "galaxy.jpg"),
     StoreItem(id = "pack_banner_lagoon", type = "banner", name = "Lagoon", price = 80, imageUrl = BANNER_BASE + "lagoon.jpg"),
     StoreItem(id = "pack_banner_rosegold", type = "banner", name = "Rose Gold", price = 100, imageUrl = BANNER_BASE + "rosegold.jpg"),
-    StoreItem(id = "pack_banner_ember", type = "banner", name = "Ember", price = 100, imageUrl = BANNER_BASE + "ember.jpg")
+    StoreItem(id = "pack_banner_ember", type = "banner", name = "Ember", price = 100, imageUrl = BANNER_BASE + "ember.jpg"),
+    StoreItem(id = "pack_coin_ocean", type = "banner", name = "Ocean Waves", price = 500, imageUrl = BANNER_BASE + "ocean.jpg"),
+    StoreItem(id = "pack_coin_candy", type = "banner", name = "Candy Pop", price = 500, imageUrl = BANNER_BASE + "candy.jpg"),
+    StoreItem(id = "pack_coin_forest", type = "banner", name = "Forest", price = 600, imageUrl = BANNER_BASE + "forest.jpg"),
+    StoreItem(id = "pack_coin_sky", type = "banner", name = "Blue Sky", price = 600, imageUrl = BANNER_BASE + "sky.jpg"),
+    StoreItem(id = "pack_coin_retro", type = "banner", name = "Retro Rays", price = 700, imageUrl = BANNER_BASE + "retro.jpg"),
+    StoreItem(id = "pack_coin_night", type = "banner", name = "Night Sky", price = 700, imageUrl = BANNER_BASE + "night.jpg"),
+    StoreItem(id = "pack_coin_lava", type = "banner", name = "Lava", price = 800, imageUrl = BANNER_BASE + "lava.jpg"),
+    StoreItem(id = "pack_coin_neoncity", type = "banner", name = "Neon City", price = 800, imageUrl = BANNER_BASE + "neoncity.jpg"),
+    StoreItem(id = "pack_coin_sakura", type = "banner", name = "Sakura", price = 900, imageUrl = BANNER_BASE + "sakura.jpg"),
+    StoreItem(id = "pack_coin_emerald", type = "banner", name = "Emerald", price = 1000, imageUrl = BANNER_BASE + "emerald.jpg"),
+    StoreItem(id = "pack_premium_crown", type = "banner", name = "Royal Crown", premium = true, imageUrl = BANNER_BASE + "crown.jpg"),
+    StoreItem(id = "pack_premium_blackgold", type = "banner", name = "Black Gold", premium = true, imageUrl = BANNER_BASE + "blackgold.jpg"),
+    StoreItem(id = "pack_premium_diamondsky", type = "banner", name = "Diamond Sky", premium = true, imageUrl = BANNER_BASE + "diamondsky.jpg"),
+    StoreItem(id = "pack_premium_phoenix", type = "banner", name = "Phoenix", premium = true, imageUrl = BANNER_BASE + "phoenix.jpg"),
+    StoreItem(id = "pack_theme_galaxy", type = "theme", name = "Galaxy", premium = true, c1 = "#0B0B2B", c2 = "#5B2A86", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_sapphire", type = "theme", name = "Sapphire", premium = true, c1 = "#0F2027", c2 = "#2C5364", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_ruby", type = "theme", name = "Ruby", premium = true, c1 = "#41000F", c2 = "#B0003A", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_jade", type = "theme", name = "Jade", premium = true, c1 = "#003D33", c2 = "#00897B", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_amethyst", type = "theme", name = "Amethyst", premium = true, c1 = "#2E0854", c2 = "#9D50BB", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_obsidian", type = "theme", name = "Obsidian", premium = true, c1 = "#000000", c2 = "#434343", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_coral", type = "theme", name = "Coral", premium = true, c1 = "#8E2A1E", c2 = "#FF7E5F", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_arctic", type = "theme", name = "Arctic", premium = true, c1 = "#1C3B5A", c2 = "#4CA1AF", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_wine", type = "theme", name = "Wine", premium = true, c1 = "#2C001E", c2 = "#772953", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_cosmic", type = "theme", name = "Cosmic", premium = true, c1 = "#141E30", c2 = "#6A3093", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_bronze", type = "theme", name = "Bronze", premium = true, c1 = "#2B1B0E", c2 = "#8C5A2B", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_electric", type = "theme", name = "Electric", premium = true, c1 = "#001A66", c2 = "#0072FF", accent = "#FFD740")
 )
 
 /** "#RRGGBB" -> Color (galat ho to fallback). */
@@ -242,14 +268,14 @@ private fun StoreItemCard(
                 Column(Modifier.weight(1f)) {
                     Text(item.name, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val inDiamonds = item.type == "banner" && !item.premium
+                        val inDiamonds = item.type == "banner" && !item.premium && !item.id.startsWith("pack_coin_")
                         if (inDiamonds) {
                             DiamondIcon(14.dp)
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
                             when {
-                                item.premium -> "👑 Premium"
+                                item.premium || item.type == "theme" -> "👑 Premium"
                                 inDiamonds -> "${item.price} diamonds"
                                 else -> "${item.price} coins"
                             },
@@ -261,7 +287,7 @@ private fun StoreItemCard(
                 when {
                     equipped -> OutlinedButton(onClick = { onEquip(false) }) { Text("Remove") }
                     usable -> Button(onClick = { onEquip(true) }) { Text("Equip") }
-                    item.premium -> Text("Admin gift", style = MaterialTheme.typography.labelMedium)
+                    item.premium || item.type == "theme" -> Text("Premium only", style = MaterialTheme.typography.labelMedium)
                     else -> Button(onClick = onBuy) { Text("Buy") }
                 }
             }
@@ -436,7 +462,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         }
 
         // ===== 2. Store items =====
-        Section("🎨 Starter pack: 8 themes (coins) + 6 banners (diamonds)") {
+        Section("🎨 Starter pack: 20 banners + 20 premium themes") {
             val packScope = rememberCoroutineScope()
             val packCtx = LocalContext.current.applicationContext
             Button(onClick = {

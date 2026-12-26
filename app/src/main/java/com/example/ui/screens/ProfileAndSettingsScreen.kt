@@ -629,6 +629,13 @@ fun ProfileScreen(
                     }
                     OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(tr("Username")) }, singleLine = true)
                     OutlinedTextField(value = bioInput, onValueChange = { bioInput = it }, label = { Text(tr("Bio")) }, maxLines = 3)
+                    OutlinedTextField(
+                        value = birthdayInput,
+                        onValueChange = { birthdayInput = it.take(5) },
+                        label = { Text(tr("Birthday (DD-MM)")) },
+                        isError = birthdayValue == null,
+                        singleLine = true
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -641,7 +648,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    vm.updateProfile(nameInput, bioInput, pickedPhotoUri, privateInput)
+                    vm.updateProfile(nameInput, bioInput, pickedPhotoUri, privateInput, birthdayValue)
                     showEditDialog = false
                 }) { Text(tr("Save")) }
             },

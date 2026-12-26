@@ -196,6 +196,20 @@ fun ExploreScreen(
             }
         }
 
+        val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
+        val birthdays = myFriends.filter { it.birthday == today && it.userId !in blocked }
+        if (cleanQuery.isEmpty() && birthdays.isNotEmpty()) {
+            items(birthdays, key = { "bday_" + it.userId }) { u ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(u.userId) }
+                ) {
+                    Text("🎂 " + u.name + " · " + tr("Birthday today!"), modifier = Modifier.padding(14.dp))
+                }
+            }
+        }
+
         if (cleanQuery.isEmpty() && suggestions.isNotEmpty()) {
             item {
                 Text(tr("People you may know"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

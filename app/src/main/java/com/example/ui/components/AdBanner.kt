@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,13 @@ private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
 /** Debug build me hamesha Google ka test ad, taaki account safe rahe. */
 @Composable
 fun AdBanner(modifier: Modifier = Modifier) {
+    var blocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (blocked) {
+        androidx.compose.material3.Text(
+            "Ad load nahi hua. Ad blocker ya Private DNS on ho to Filtrom ke liye band kar do, isi se app free chalti hai.",
+            modifier = modifier.fillMaxWidth()
+        )
+    }
     AndroidView(
         modifier = modifier.fillMaxWidth().height(50.dp),
         factory = { context ->
@@ -37,6 +46,12 @@ fun AdBanner(modifier: Modifier = Modifier) {
             AdView(context).apply {
                 setAdSize(AdSize.BANNER)
                 adUnitId = if (debug) TEST_BANNER else FEED_BANNER
+                adListener = object : com.google.android.gms.ads.AdListener() {
+                    override fun onAdLoaded() { blocked = false }
+                    override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                        blocked = error.code == AdRequest.ERROR_CODE_NETWORK_ERROR
+                    }
+                }
                 loadAd(AdRequest.Builder().build())
             }
         },

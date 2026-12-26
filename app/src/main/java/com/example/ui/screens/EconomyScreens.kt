@@ -63,6 +63,26 @@ import com.example.data.repository.MediaUploadRepository
 import com.example.ui.viewmodel.FiltromViewModel
 import kotlinx.coroutines.launch
 
+private const val BANNER_BASE =
+    "https://raw.githubusercontent.com/ironman85959-sudo/Mohit-ke-all/main/store-banners/"
+
+private val STARTER_PACK = listOf(
+    StoreItem(id = "pack_theme_midnight", type = "theme", name = "Midnight", price = 100, c1 = "#0F0C29", c2 = "#302B63", accent = "#FFD740"),
+    StoreItem(id = "pack_theme_mango", type = "theme", name = "Mango", price = 100, c1 = "#F7971E", c2 = "#FFD200", accent = "#3A1C00"),
+    StoreItem(id = "pack_theme_mint", type = "theme", name = "Mint", price = 150, c1 = "#11998E", c2 = "#38EF7D", accent = "#FFFFFF"),
+    StoreItem(id = "pack_theme_berry", type = "theme", name = "Berry", price = 150, c1 = "#8E2DE2", c2 = "#4A00E0", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_flame", type = "theme", name = "Flame", price = 200, c1 = "#CB2D3E", c2 = "#EF473A", accent = "#FFF3B0"),
+    StoreItem(id = "pack_theme_steel", type = "theme", name = "Steel", price = 200, c1 = "#232526", c2 = "#414345", accent = "#80D8FF"),
+    StoreItem(id = "pack_theme_peacock", type = "theme", name = "Peacock", price = 250, c1 = "#004D40", c2 = "#1565C0", accent = "#B2FF59"),
+    StoreItem(id = "pack_theme_blush", type = "theme", name = "Blush", price = 250, c1 = "#DD5E89", c2 = "#F7BB97", accent = "#4A0A24"),
+    StoreItem(id = "pack_banner_aurora", type = "banner", name = "Aurora", price = 60, imageUrl = BANNER_BASE + "aurora.jpg"),
+    StoreItem(id = "pack_banner_sunrise", type = "banner", name = "Sunrise", price = 60, imageUrl = BANNER_BASE + "sunrise.jpg"),
+    StoreItem(id = "pack_banner_galaxy", type = "banner", name = "Galaxy", price = 80, imageUrl = BANNER_BASE + "galaxy.jpg"),
+    StoreItem(id = "pack_banner_lagoon", type = "banner", name = "Lagoon", price = 80, imageUrl = BANNER_BASE + "lagoon.jpg"),
+    StoreItem(id = "pack_banner_rosegold", type = "banner", name = "Rose Gold", price = 100, imageUrl = BANNER_BASE + "rosegold.jpg"),
+    StoreItem(id = "pack_banner_ember", type = "banner", name = "Ember", price = 100, imageUrl = BANNER_BASE + "ember.jpg")
+)
+
 /** "#RRGGBB" -> Color (galat ho to fallback). */
 fun hexColor(s: String, fallback: Color): Color =
     runCatching { Color(android.graphics.Color.parseColor(s.trim())) }.getOrDefault(fallback)
@@ -416,6 +436,21 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         }
 
         // ===== 2. Store items =====
+        Section("🎨 Starter pack: 8 themes (coins) + 6 banners (diamonds)") {
+            val packScope = rememberCoroutineScope()
+            val packCtx = LocalContext.current.applicationContext
+            Button(onClick = {
+                packScope.launch {
+                    val repo = EconomyRepository()
+                    var error: String? = null
+                    for (item in STARTER_PACK) {
+                        error = repo.adminSaveItem(item)
+                        if (error != null) break
+                    }
+                    Toast.makeText(packCtx, error ?: "Starter pack add ho gaya", Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Starter pack add karo") }
+        }
         Section("🛍 Store: naya banner / theme") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = newType == "banner", onClick = { newType = "banner" }, label = { Text("Banner") })

@@ -31,7 +31,8 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log || { grep "^e: " build.log | head -10 | while read -r l; do echo "::error::$l"; done; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

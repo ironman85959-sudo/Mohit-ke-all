@@ -398,6 +398,7 @@ fun ProfileScreen(
                     } else {
                         val following = vm.isFollowingUser(profile)
                         val requested = vm.currentUserId in profile.requested
+                        GiftButton(profile.userId)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { vm.toggleFollow(profile) },

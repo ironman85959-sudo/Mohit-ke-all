@@ -197,6 +197,16 @@ fun ReelsScreen(
                     }
                 } else {
                     val pagerState = rememberPagerState { visibleReels.size }
+                    // Agli reels pehle se download (data saver me sirf 1)
+                    val cacheCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                    val localPrefs by vm.localPrefs.collectAsStateWithLifecycle()
+                    val ahead = if (localPrefs.dataSaver) 1 else 3
+                    LaunchedEffect(pagerState.currentPage, visibleReels.size) {
+                        for (i in 1..ahead) {
+                            val next = visibleReels.getOrNull(pagerState.currentPage + i) ?: break
+                            com.example.util.ReelCache.prefetch(cacheCtx, next.videoUrl)
+                        }
+                    }
                     VerticalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize()
@@ -418,6 +428,7 @@ private fun ReelPlayerCard(
         val hasReelSound = !reel.soundUrl.isNullOrBlank()
         val videoRef = remember { arrayOfNulls<VideoView>(1) }
         val prepared = remember { booleanArrayOf(false) }
+        var videoReady by remember(reel.id) { mutableStateOf(false) }
         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
         var appResumed by remember { mutableStateOf(true) }
         DisposableEffect(lifecycleOwner) {
@@ -444,6 +455,7 @@ private fun ReelPlayerCard(
                     setZOrderMediaOverlay(false)
                     setOnPreparedListener { mp ->
                         prepared[0] = true
+                        videoReady = true
                         mp.isLooping = true
                         val vol = if (mutedNow || hasReelSound) 0f else 1f
                         mp.setVolume(vol, vol)
@@ -453,10 +465,12 @@ private fun ReelPlayerCard(
                     setOnErrorListener { _, _, _ ->
                         // ek baar dobara try karo
                         prepared[0] = false
+                        com.example.util.ReelCache.remove(ctx, reel.videoUrl)
                         runCatching { setVideoURI(Uri.parse(reel.videoUrl)) }
                         true
                     }
-                    setVideoURI(Uri.parse(reel.videoUrl))
+                    val local = com.example.util.ReelCache.cached(ctx, reel.videoUrl)
+                    if (local != null) setVideoPath(local.absolutePath) else setVideoURI(Uri.parse(reel.videoUrl))
                 }
             },
             update = { vv ->
@@ -469,6 +483,22 @@ private fun ReelPlayerCard(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        // Video aane tak thumbnail aur loader (kaali screen nahi)
+        if (!videoReady) {
+            if (!reel.thumbUrl.isNullOrBlank()) {
+                coil.compose.AsyncImage(
+                    model = reel.thumbUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            androidx.compose.material3.CircularProgressIndicator(
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
 
         // Filter / Studio Overlay Tag
         if (!reel.overlaySummary.isNullOrBlank()) {

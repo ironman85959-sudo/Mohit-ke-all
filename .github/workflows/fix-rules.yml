@@ -12,3 +12,4 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - run: TOKEN=$(gcloud auth print-access-token) python3 .github/fix_rules.py
+# retry

@@ -2,11 +2,14 @@ import json,os,urllib.request as U
 API='https://firebaserules.googleapis.com/v1/';P='projects/filtrom-dd311'
 def call(path,body=None,method=None):
     r=U.Request(API+path,json.dumps(body).encode() if body else None,{'Authorization':'Bearer '+os.environ['TOKEN'],'Content-Type':'application/json'},method=method)
-    return json.load(U.urlopen(r))
+    try: return json.load(U.urlopen(r))
+    except U.HTTPError as e:
+        print('::error::'+path.split('/')[-1]+' '+str(e.code)+' '+e.read().decode()[:600].replace('\n',' ')); raise
 rel=call(P+'/releases/cloud.firestore')
 src=call(rel['rulesetName'])['source']['files']
 c=src[0]['content']
 old="allow update: if live() && (u == request.auth.uid || admin()"
+if len(src)!=1 or c.count(old)!=1: print('::error::pattern count '+str(c.count(old)))
 assert len(src)==1 and c.count(old)==1
 c=c.replace(old,"allow update: if live() && ((u == request.auth.uid && selfSafe()) || admin()")
 helper='''function selfSafe() {
@@ -31,6 +34,7 @@ tests=[case('ALLOW',{'name':'x'},{'name':'y'}),
 res=call(P+':test',{'source':{'files':files},'testSuite':{'testCases':tests}})
 states=[t['state'] for t in res.get('testResults',[])]
 print(states,res.get('issues'))
+if states!=['SUCCESS']*len(tests): print('::error::tests '+str(states)+' '+json.dumps(res)[:900])
 assert states==['SUCCESS']*len(tests)
 new=call(P+'/rulesets',{'source':{'files':files}})['name']
 call(P+'/releases/cloud.firestore',{'release':{'name':rel['name'],'rulesetName':new}},'PATCH')

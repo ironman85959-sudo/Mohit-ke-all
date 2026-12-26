@@ -18,9 +18,9 @@ private suspend fun useInvite(code: String): String {
     return try {
         val batch = db.batch()
         batch.set(db.collection("referrals").document(me), mapOf("inviter" to code, "at" to FieldValue.serverTimestamp()))
-        for (u in listOf(me, code)) {
-            batch.update(db.collection("wallets").document(u), mapOf("coins" to FieldValue.increment(20), "lastRef" to me))
-        }
+        val wallets = db.collection("wallets")
+        batch.update(wallets.document(me), mapOf("coins" to FieldValue.increment(20), "lastRef" to me))
+        batch.update(wallets.document(code), mapOf("coins" to FieldValue.increment(20), "lastRef" to me, "refCount" to FieldValue.increment(1)))
         batch.commit().await()
         "Dono ko 20 coins mil gaye!"
     } catch (e: Exception) {

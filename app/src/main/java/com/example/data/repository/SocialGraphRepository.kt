@@ -372,6 +372,10 @@ class SocialGraphRepository(
     suspend fun deleteAccountDocuments(): Result<Unit> =
         runSafe(OperationType.DELETE, "users/deleteAll") {
             val uid = requireUid()
+            val me = db.collection("users").document(uid).get().await()
+            check(me.getBoolean("suspended") != true && (me.getLong("strikes") ?: 0L) < 2) {
+                "Suspended account delete nahi ho sakta."
+            }
             // Apna saara content pehle hatao (userId ya uid dono field)
             for (name in listOf("posts", "reels", "stories", "highlights", "dreams")) {
                 for (field in listOf("userId", "uid")) {

@@ -13,7 +13,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.filtrom.vrmkqp"
+    applicationId = "com.filtrom.social"
     minSdk = 24
     targetSdk = 36
     versionCode = 3

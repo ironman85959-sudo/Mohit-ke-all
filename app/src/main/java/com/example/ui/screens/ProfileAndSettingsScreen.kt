@@ -565,7 +565,20 @@ fun ProfileScreen(
                         prefs?.folders?.get(selectedFolderFilter) ?: emptyList()
                     }
                     val savedPosts = allPosts.filter { "post_${it.id}" in keys }
-                    if (savedPosts.isEmpty()) {
+                    val savedReels = allReels.filter { "reel_${it.id}" in keys }
+                    items(savedReels.size) { i ->
+                        val r = savedReels[i]
+                        val opener = androidx.compose.ui.platform.LocalUriHandler.current
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { opener.openUri(r.videoUrl) }, modifier = Modifier.weight(1f)) {
+                                Text("Reel by ${r.authorName}: ${r.caption.take(40)}")
+                            }
+                            IconButton(onClick = { vm.toggleSaveItem("reel_${r.id}") }) {
+                                Icon(Icons.Rounded.Bookmark, contentDescription = "Unsave")
+                            }
+                        }
+                    }
+                    if (savedPosts.isEmpty() && savedReels.isEmpty()) {
                         item {
                             EmptyStateCard(Icons.Rounded.Bookmark, "Nothing saved here", "Bookmark posts or reels to organize them into folders.")
                         }

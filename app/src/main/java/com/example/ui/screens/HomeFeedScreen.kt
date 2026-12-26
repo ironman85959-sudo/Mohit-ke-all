@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -111,8 +112,20 @@ fun HomeFeedScreen(
     onOpenHashtag: (String) -> Unit,
     onOpenStoryEditor: () -> Unit,
     onOpenStoryViewer: (List<StoryItem>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openComposer: Boolean = false,
+    onComposerOpened: () -> Unit = {}
 ) {
+    val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(openComposer) {
+        if (openComposer) {
+            feedListState.scrollToItem(2)
+            kotlinx.coroutines.delay(250)
+            runCatching { composerFocus.requestFocus() }
+            onComposerOpened()
+        }
+    }
     val meState by vm.currentUserState.collectAsStateWithLifecycle()
     val prefsState by vm.privatePrefsState.collectAsStateWithLifecycle()
     val usersState by vm.usersState.collectAsStateWithLifecycle()
@@ -157,6 +170,7 @@ fun HomeFeedScreen(
     val nowMs = System.currentTimeMillis()
 
     LazyColumn(
+        state = feedListState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -338,6 +352,7 @@ fun HomeFeedScreen(
                         placeholder = { Text(stringResource(R.string.post_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(composerFocus)
                             .testTag("post_composer_input"),
                         maxLines = 4,
                         shape = RoundedCornerShape(14.dp)

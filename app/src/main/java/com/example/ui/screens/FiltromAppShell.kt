@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.example.util.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -161,6 +171,9 @@ private fun FiltromMainScaffold(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showUploadSheet by remember { mutableStateOf(false) }
+    var showUploadStudio by remember { mutableStateOf(false) }
+    var openComposer by remember { mutableStateOf(false) }
     var otherProfileUid by remember { mutableStateOf<String?>(null) }
     var showNotifs by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -213,6 +226,31 @@ private fun FiltromMainScaffold(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
+        if (showUploadSheet) {
+            androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showUploadSheet = false }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    UploadChoice("🎬", tr("Upload reel"), Modifier.weight(1f)) {
+                        showUploadSheet = false
+                        clearOverlays()
+                        selectedTab = 0
+                        showUploadStudio = true
+                    }
+                    UploadChoice("📝", tr("New post"), Modifier.weight(1f)) {
+                        showUploadSheet = false
+                        clearOverlays()
+                        selectedTab = 0
+                        openComposer = true
+                    }
+                }
+            }
+        }
+        if (showUploadStudio) {
+            ReelStudioDialog(vm = vm, presetSound = null, onDismiss = { showUploadStudio = false })
+        }
+
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -262,6 +300,15 @@ private fun FiltromMainScaffold(
                     NavigationBar(windowInsets = WindowInsets.navigationBars) {
                         NAV_TABS.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
+                            // Beech wala + button (upload)
+                            if (idx == 3) {
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = { showUploadSheet = true },
+                                    icon = { UploadPlusIcon() },
+                                    modifier = Modifier.testTag("nav_upload")
+                                )
+                            }
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -293,6 +340,7 @@ private fun FiltromMainScaffold(
             ) {
                 if (useRail && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
                     NavigationRail {
+                        IconButton(onClick = { showUploadSheet = true }) { UploadPlusIcon() }
                         NAV_TABS.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
                             NavigationRailItem(
@@ -371,6 +419,8 @@ private fun FiltromMainScaffold(
                         else -> when (selectedTab) {
                             0 -> HomeFeedScreen(
                                 vm = vm,
+                                openComposer = openComposer,
+                                onComposerOpened = { openComposer = false },
                                 onOpenProfile = { uid ->
                                     if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
                                 },
@@ -454,5 +504,36 @@ private fun FiltromMainScaffold(
                 if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
             }
         )
+    }
+}
+
+@Composable
+private fun UploadPlusIcon() {
+    Box(
+        modifier = Modifier
+            .size(width = 46.dp, height = 32.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF00E5FF), Color(0xFF7C4DFF), Color(0xFFFF4081)))),
+        contentAlignment = Alignment.Center
+    ) {
+        // apna banaya hua + icon
+        Box(Modifier.size(width = 18.dp, height = 3.5.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+        Box(Modifier.size(width = 3.5.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+    }
+}
+
+@Composable
+private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(vertical = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(emoji, style = MaterialTheme.typography.headlineMedium)
+        Text(label, style = MaterialTheme.typography.titleSmall)
     }
 }

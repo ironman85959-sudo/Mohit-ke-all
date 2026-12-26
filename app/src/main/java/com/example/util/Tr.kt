@@ -36,6 +36,8 @@ fun tr(key: String): String {
 }
 
 private val table: Map<String, Array<String>> = mapOf(
+    "Upload reel" to arrayOf("रील अपलोड करें", "Reel upload karo", "Subir reel", "Unggah reel", "রিল আপলোড"),
+    "New post" to arrayOf("नई पोस्ट", "Nayi post", "Nueva publicación", "Postingan baru", "নতুন পোস্ট"),
     "People you may know" to arrayOf("आप इन्हें जानते होंगे", "Aap inhe jaante ho", "Personas que quizá conozcas", "Orang yang mungkin Anda kenal", "যাদের আপনি চিনতে পারেন"),
     "mutual" to arrayOf("साझा दोस्त", "mutual", "en común", "teman bersama", "মিউচুয়াল"),
     "Follows you" to arrayOf("आपको फ़ॉलो करते हैं", "Aapko follow karte hain", "Te sigue", "Mengikuti Anda", "আপনাকে ফলো করে"),

@@ -118,8 +118,13 @@ fun HomeFeedScreen(
 ) {
     val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Post box sirf tab dikhta hai jab + se "New post" chuna ho
+    var composing by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = composing) { composing = false }
     androidx.compose.runtime.LaunchedEffect(openComposer) {
         if (openComposer) {
+            composing = true
+            kotlinx.coroutines.delay(100)
             feedListState.scrollToItem(2)
             kotlinx.coroutines.delay(250)
             runCatching { composerFocus.requestFocus() }
@@ -335,7 +340,7 @@ fun HomeFeedScreen(
         }
 
         // 3. Post Composer Card
-        item {
+        if (composing) item {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -512,6 +517,7 @@ fun HomeFeedScreen(
                                     pollOptions.addAll(listOf("", ""))
                                     scheduleMinutes = null
                                     collabUid = null
+                                    composing = false
                                 }
                             },
                             enabled = !busy,

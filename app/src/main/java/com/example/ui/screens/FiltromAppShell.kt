@@ -253,7 +253,14 @@ private fun FiltromMainScaffold(
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                Column {
+                    if (vm.reelUploads > 0 || vm.retryReelUpload != null) {
+                        UploadStatusBar(vm)
+                    }
+                    SnackbarHost(snackbarHostState)
+                }
+            },
             topBar = {
                 if (selectedTab != 1 && !showSettings && !showGames && otherProfileUid == null) {
                     TopAppBar(
@@ -535,5 +542,27 @@ private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onCli
     ) {
         Text(emoji, style = MaterialTheme.typography.headlineMedium)
         Text(label, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun UploadStatusBar(vm: FiltromViewModel) {
+    androidx.compose.material3.Surface(
+        tonalElevation = 6.dp,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (vm.reelUploads > 0) {
+                Text(tr("Uploading reel… keep the app open"), style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                Text(tr("Reel upload failed"), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = { vm.retryReelUpload?.invoke() }) { Text(tr("Retry")) }
+                    androidx.compose.material3.TextButton(onClick = { vm.retryReelUpload = null }) { Text(tr("Close")) }
+                }
+            }
+        }
     }
 }

@@ -802,6 +802,11 @@ class FiltromViewModel(
 
     // --- REELS ---
 
+    /** Background me chal rahe reel uploads, aur fail hua upload dobara chalane ka tareeka. */
+    var reelUploads by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    var retryReelUpload by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+
     fun publishReel(
         videoUri: Uri,
         thumbBitmap: Bitmap?,
@@ -810,27 +815,38 @@ class FiltromViewModel(
         overlaySummary: String?,
         soundName: String?,
         onDone: () -> Unit,
-        soundUrl: String? = null
+        soundUrl: String? = null,
+        onQueued: () -> Unit = {}
     ) {
         val me = currentProfile() ?: return
         if (caption.isNotBlank() && !checkSafety(caption)) return
+        reelUploads++
+        retryReelUpload = null
+        onQueued()
         viewModelScope.launch {
-            _busy.value = true
-            val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
-                emitToast(err.message ?: "Video upload failed.")
-                _busy.value = false
-                return@launch
-            }
-            val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
-            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
-                .onSuccess {
-                    notifyMentions(caption)
-                    emitToast("Reel published!")
-                    bumpTask("posted")
-                    onDone()
+            val failed: (String) -> Unit = { message ->
+                emitToast(message)
+                retryReelUpload = {
+                    publishReel(videoUri, thumbBitmap, caption, filterName, overlaySummary, soundName, onDone, soundUrl)
                 }
-                .onFailure { emitToast(it.message ?: "Reel publish failed.") }
-            _busy.value = false
+            }
+            try {
+                val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
+                    failed(err.message ?: "Video upload failed.")
+                    return@launch
+                }
+                val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
+                feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
+                    .onSuccess {
+                        notifyMentions(caption)
+                        emitToast("Reel published!")
+                        bumpTask("posted")
+                        onDone()
+                    }
+                    .onFailure { failed(it.message ?: "Reel publish failed.") }
+            } finally {
+                reelUploads--
+            }
         }
     }
 

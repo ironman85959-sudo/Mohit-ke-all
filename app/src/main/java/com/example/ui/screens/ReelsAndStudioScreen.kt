@@ -1286,11 +1286,9 @@ fun ReelStudioDialog(
                                 filterName = filterName,
                                 overlaySummary = summary,
                                 soundName = soundName,
-                                onDone = {
-                                    draftId?.let { draftStore.delete(it) }
-                                    onDismiss()
-                                },
-                                soundUrl = soundUrl
+                                onDone = { draftId?.let { draftStore.delete(it) } },
+                                soundUrl = soundUrl,
+                                onQueued = onDismiss
                             )
                             return@Button
                         }
@@ -1342,9 +1340,9 @@ fun ReelStudioDialog(
                                     onDone = {
                                         file.delete()
                                         draftId?.let { draftStore.delete(it) }
-                                        onDismiss()
                                     },
-                                    soundUrl = soundUrl
+                                    soundUrl = soundUrl,
+                                    onQueued = onDismiss
                                 )
                             }.onFailure { vm.emitToast("Export fail: ${it.message ?: "unknown error"}") }
                         }

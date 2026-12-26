@@ -36,6 +36,9 @@ fun tr(key: String): String {
 }
 
 private val table: Map<String, Array<String>> = mapOf(
+    "Uploading reel… keep the app open" to arrayOf("रील अपलोड हो रही है… ऐप खुला रखें", "Reel upload ho rahi hai… app khula rakho", "Subiendo reel… no cierres la app", "Mengunggah reel… biarkan aplikasi terbuka", "রিল আপলোড হচ্ছে… অ্যাপ খোলা রাখুন"),
+    "Reel upload failed" to arrayOf("रील अपलोड नहीं हुई", "Reel upload fail hui", "Error al subir el reel", "Gagal mengunggah reel", "রিল আপলোড হয়নি"),
+    "Retry" to arrayOf("फिर कोशिश करें", "Dobara karo", "Reintentar", "Coba lagi", "আবার চেষ্টা করুন"),
     "Upload reel" to arrayOf("रील अपलोड करें", "Reel upload karo", "Subir reel", "Unggah reel", "রিল আপলোড"),
     "New post" to arrayOf("नई पोस्ट", "Nayi post", "Nueva publicación", "Postingan baru", "নতুন পোস্ট"),
     "People you may know" to arrayOf("आप इन्हें जानते होंगे", "Aap inhe jaante ho", "Personas que quizá conozcas", "Orang yang mungkin Anda kenal", "যাদের আপনি চিনতে পারেন"),

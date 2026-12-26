@@ -49,6 +49,43 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:959893717312:android:61aa16496da29ad70d7aa5",
+        "android_client_info": {
+          "package_name": "com.filtrom.social"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "959893717312-rdt6l7p7bpd9fo75bos08q0tp0fb7grq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.filtrom.social",
+            "certificate_hash": "c11319ba7b1dfe0251688a70c7ae4b5835f328d4"
+          }
+        },
+        {
+          "client_id": "959893717312-i6a8ret55c03ss9jkqgm0biuemqhq99k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDg9zEdlkfK6wFHMnxURzVlJNgafAVZ1M8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "959893717312-i6a8ret55c03ss9jkqgm0biuemqhq99k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

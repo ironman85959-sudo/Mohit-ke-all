@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         com.example.ui.components.initAds(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
-            FiltromRootApp()
+            com.example.ui.auth.AgeGate { FiltromRootApp() }
         }
     }
 

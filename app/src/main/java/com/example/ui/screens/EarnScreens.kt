@@ -166,6 +166,15 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                     }
                     when {
                         claimed -> OutlinedButton(onClick = {}, enabled = false) { Text("Claimed ✓") }
+                        t.id == "video" -> Button(onClick = {
+                            val activity = ctx.findActivity() ?: return@Button
+                            com.example.ui.components.showRewardedVideo(activity) {
+                                vm.viewModelScope.launch {
+                                    val e = eco.claimTask(uid, t)
+                                    Toast.makeText(activity, e ?: "+${t.reward} coins mil gaye", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }) { Text("Watch") }
                         ok -> Button(onClick = {
                             val appCtx = ctx.applicationContext
                             vm.viewModelScope.launch {
@@ -345,4 +354,10 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

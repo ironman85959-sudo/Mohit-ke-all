@@ -37,6 +37,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
 
         val TASKS = listOf(
             TaskDef("verify", "Verify your email", "Email verify karo", 5, false),
+            TaskDef("video", "Watch a video ad", "Poora video dekho aur coins pao", 10, true),
             TaskDef("checkin", "Daily check-in", "Roz ek baar claim karo", 10, true),
             TaskDef("reels5", "Watch 5 reels", "Aaj 5 reels dekho", 20, true, 5),
             TaskDef("game", "Play an arcade game", "Aaj koi bhi ek game khelo", 30, true),

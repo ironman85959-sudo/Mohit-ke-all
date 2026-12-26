@@ -20,21 +20,27 @@ service cloud.firestore {
   function isMember(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.members; }
   function isGAdmin(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.admins; }
 
+  function onlyMine(f) {
+    let a = resource.data.get(f, []).toSet();
+    let b = request.resource.data.get(f, []).toSet();
+    return a.difference(b).hasOnly([request.auth.uid]) && b.difference(a).hasOnly([request.auth.uid]);
+  }
+
   // ---------- users ----------
   match /users/{u} {
     allow read: if ok();
-    allow create: if live() && u == request.auth.uid;
+    allow create: if live() && u == request.auth.uid && (admin() || request.resource.data.get('verified', false) == false);
     allow update: if live() && (u == request.auth.uid || admin()
       || keys().hasOnly(['requested','approved','followers','req','reqs','updatedAt']));
-    allow delete: if ok() && (u == request.auth.uid || admin());
+    allow delete: if ok() && (admin() || (u == request.auth.uid && resource.data.get('suspended', false) == false && resource.data.get('strikes', 0) < 2));
   }
 
   // ---------- posts ----------
   match /posts/{p} {
     allow read: if ok();
     allow create: if live() && mine(request.resource.data);
-    allow update: if live() && (mine(resource.data) || admin()
-      || keys().hasOnly(['likes','votes','pollVotes','comments','commentsCount','collab','cok','collabAccepted','views','saves','updatedAt']));
+    allow update: if live() && ((mine(resource.data) && mine(request.resource.data)) || admin()
+      || (onlyMine('likes') && onlyMine('views') && keys().hasOnly(['likes','votes','pollVotes','comments','commentsCount','collab','cok','collabAccepted','views','saves','updatedAt'])));
     allow delete: if ok() && (mine(resource.data) || admin());
   }
 
@@ -42,8 +48,8 @@ service cloud.firestore {
   match /reels/{r} {
     allow read: if ok();
     allow create: if live() && mine(request.resource.data);
-    allow update: if live() && (mine(resource.data) || admin()
-      || keys().hasOnly(['likes','comments','commentsCount','views','updatedAt']));
+    allow update: if live() && ((mine(resource.data) && mine(request.resource.data)) || admin()
+      || (onlyMine('likes') && onlyMine('views') && keys().hasOnly(['likes','comments','commentsCount','views','updatedAt'])));
     allow delete: if ok() && (mine(resource.data) || admin());
   }
 
@@ -51,8 +57,8 @@ service cloud.firestore {
   match /stories/{s} {
     allow read: if ok();
     allow create: if live() && mine(request.resource.data);
-    allow update: if live() && (mine(resource.data) || admin()
-      || keys().hasOnly(['likes','views','votes','pollVotes','comments','updatedAt']));
+    allow update: if live() && ((mine(resource.data) && mine(request.resource.data)) || admin()
+      || (onlyMine('likes') && onlyMine('views') && keys().hasOnly(['likes','views','votes','pollVotes','comments','updatedAt'])));
     allow delete: if ok() && (mine(resource.data) || admin());
   }
 
@@ -67,7 +73,7 @@ service cloud.firestore {
   match /dreams/{d} {
     allow read: if ok();
     allow create: if live() && mine(request.resource.data);
-    allow update: if live() && (mine(resource.data) || admin()
+    allow update: if live() && ((mine(resource.data) && mine(request.resource.data)) || admin()
       || keys().hasOnly(['supports','updatesCount','updatedAt']));
     allow delete: if ok() && (mine(resource.data) || admin());
   }
@@ -288,9 +294,9 @@ service cloud.firestore {
       return string(request.time.year()) + '-' + ecoP2(request.time.month()) + '-' + ecoP2(request.time.day());
     }
     function ecoTaskReward(t) {
-      return {'verify': 5, 'checkin': 10, 'reels5': 20, 'game': 30, 'follow3': 40, 'profile': 50, 'postreel': 60}.get(t, 0);
+      return {'verify': 5, 'checkin': 10, 'reels5': 20, 'game': 30, 'follow3': 40, 'profile': 50, 'postreel': 60, 'video': 10}.get(t, 0);
     }
-    function ecoDailyTask(t) { return t in ['checkin', 'reels5', 'game', 'postreel']; }
+    function ecoDailyTask(t) { return t in ['checkin', 'reels5', 'game', 'postreel', 'video']; }
 
     function ecoPurchaseOk(uid) {
       let d = request.resource.data;
@@ -588,6 +594,68 @@ service cloud.firestore {
         && !(getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.lastBanner in resource.data.owned)
         && request.resource.data.owned == resource.data.owned.concat(
              [getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.lastBanner]);
+    }
+
+    // ===== GIFTS =====
+    function walletPath(col, u) { return /databases/$(db)/documents/$(col)/$(u); }
+    function giftWalletOk(col, kind, u) {
+      let g = /databases/$(db)/documents/gifts/$(request.resource.data.lastGift);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([kind, 'lastGift'])
+        && !exists(g) && existsAfter(g) && getAfter(g).data.kind == kind
+        && ((getAfter(g).data.from == u && request.auth.uid == u
+              && request.resource.data[kind] == resource.data[kind] - getAfter(g).data.amount
+              && request.resource.data[kind] >= 0)
+          || (getAfter(g).data.to == u && getAfter(g).data.from == request.auth.uid
+              && request.resource.data[kind] == resource.data.get(kind, 0) + getAfter(g).data.amount));
+    }
+    match /gifts/{gid} {
+      allow read: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if live()
+        && request.resource.data.keys().hasOnly(['from','to','kind','amount','at'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && request.resource.data.kind in ['coins','diamonds']
+        && request.resource.data.amount is int && request.resource.data.amount > 0
+        && giftSide(gid, request.resource.data.from, -request.resource.data.amount)
+        && giftSide(gid, request.resource.data.to, request.resource.data.amount);
+    }
+    function giftSide(gid, u, delta) {
+      let kind = request.resource.data.kind;
+      let col = kind == 'coins' ? 'wallets' : 'dwallets';
+      let a = get(walletPath(col, u)).data;
+      let b = getAfter(walletPath(col, u)).data;
+      return b[kind] == a.get(kind, 0) + delta && b[kind] >= 0 && b.lastGift == gid;
+    }
+    match /wallets/{gu} { allow update: if live() && giftWalletOk('wallets', 'coins', gu); }
+    match /dwallets/{gu} { allow update: if live() && giftWalletOk('dwallets', 'diamonds', gu); }
+
+    // ===== INVITE REWARD =====
+    function refWallet(u, ref) {
+      let a = get(/databases/$(db)/documents/wallets/$(u)).data;
+      let b = getAfter(/databases/$(db)/documents/wallets/$(u)).data;
+      return b.coins == a.coins + 20 && b.lastRef == ref;
+    }
+    match /referrals/{nu} {
+      allow read: if request.auth != null && request.auth.uid == nu;
+      allow create: if live() && request.auth.uid == nu
+        && request.resource.data.keys().hasOnly(['inviter','at'])
+        && request.resource.data.inviter != nu
+        && !('lastClaim' in get(/databases/$(db)/documents/wallets/$(nu)).data)
+        && refWallet(nu, nu) && refWallet(request.resource.data.inviter, nu);
+    }
+    match /wallets/{ru} {
+      allow update: if live()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins','lastRef','refCount'])
+        && (ru == request.auth.uid
+          ? request.resource.data.get('refCount', 0) == resource.data.get('refCount', 0)
+          : request.resource.data.get('refCount', 0) == resource.data.get('refCount', 0) + 1
+            && request.resource.data.refCount <= 10)
+        && !exists(/databases/$(db)/documents/referrals/$(request.resource.data.lastRef))
+        && existsAfter(/databases/$(db)/documents/referrals/$(request.resource.data.lastRef))
+        && request.resource.data.coins == resource.data.coins + 20
+        && ((ru == request.auth.uid && request.resource.data.lastRef == ru)
+          || (request.resource.data.lastRef == request.auth.uid
+              && getAfter(/databases/$(db)/documents/referrals/$(request.auth.uid)).data.inviter == ru));
     }
   }
 }

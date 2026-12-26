@@ -398,6 +398,7 @@ fun ProfileScreen(
                     } else {
                         val following = vm.isFollowingUser(profile)
                         val requested = vm.currentUserId in profile.requested
+                        GiftButton(profile.userId)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { vm.toggleFollow(profile) },
@@ -564,7 +565,20 @@ fun ProfileScreen(
                         prefs?.folders?.get(selectedFolderFilter) ?: emptyList()
                     }
                     val savedPosts = allPosts.filter { "post_${it.id}" in keys }
-                    if (savedPosts.isEmpty()) {
+                    val savedReels = allReels.filter { "reel_${it.id}" in keys }
+                    items(savedReels.size) { i ->
+                        val r = savedReels[i]
+                        val opener = androidx.compose.ui.platform.LocalUriHandler.current
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { opener.openUri(r.videoUrl) }, modifier = Modifier.weight(1f)) {
+                                Text("Reel by ${r.authorName}: ${r.caption.take(40)}")
+                            }
+                            IconButton(onClick = { vm.toggleSaveItem("reel_${r.id}") }) {
+                                Icon(Icons.Rounded.Bookmark, contentDescription = "Unsave")
+                            }
+                        }
+                    }
+                    if (savedPosts.isEmpty() && savedReels.isEmpty()) {
                         item {
                             EmptyStateCard(Icons.Rounded.Bookmark, "Nothing saved here", "Bookmark posts or reels to organize them into folders.")
                         }
@@ -962,6 +976,64 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
         ) {
             Text(tr("Log Out"))
+        }
+
+        val statsReels by vm.reelsState.collectAsStateWithLifecycle()
+        val statsPosts by vm.postsState.collectAsStateWithLifecycle()
+        val myReels = (statsReels as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        val myPosts = (statsPosts as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        var showStats by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showStats = true }) { Text("Creator Stats") }
+        if (showStats) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showStats = false },
+                title = { Text("Creator Stats") },
+                text = {
+                    Text(
+                        "Reels: ${myReels.size}\n" +
+                            "Reel views: ${myReels.sumOf { it.views.size }}\n" +
+                            "Reel likes: ${myReels.sumOf { it.likes.size }}\n" +
+                            "Posts: ${myPosts.size}"
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } }
+            )
+        }
+        InviteButton()
+        val historyContext = androidx.compose.ui.platform.LocalContext.current
+        var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showHistory = true }) { Text("Recently Watched") }
+        if (showHistory) {
+            val items = com.example.data.local.WatchHistory.list(historyContext)
+            val opener = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showHistory = false },
+                title = { Text("Recently Watched") },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        if (items.isEmpty()) item { Text("Abhi kuch nahi dekha.") }
+                        items(items.size) { i ->
+                            TextButton(onClick = { opener.openUri(items[i].url) }) {
+                                Text("${i + 1}. Reel by ${items[i].author}")
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } },
+                dismissButton = {
+                    TextButton(onClick = {
+                        com.example.data.local.WatchHistory.clear(historyContext)
+                        showHistory = false
+                    }) { Text("Clear") }
+                }
+            )
+        }
+        val legalLinks = androidx.compose.ui.platform.LocalUriHandler.current
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/privacy.html") }) {
+            Text("Privacy Policy")
+        }
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/terms.html") }) {
+            Text("Terms & Support")
         }
 
         TextButton(

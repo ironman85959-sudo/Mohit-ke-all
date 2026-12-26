@@ -154,7 +154,11 @@ fun HomeFeedScreen(
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
 
     // Post composer state
-    var composerText by remember { mutableStateOf("") }
+    val draftPrefs = androidx.compose.ui.platform.LocalContext.current
+        .getSharedPreferences("post_draft", android.content.Context.MODE_PRIVATE)
+    val draftKey = "text_" + vm.currentUserId
+    var composerText by remember { mutableStateOf(draftPrefs.getString(draftKey, "") ?: "") }
+    androidx.compose.runtime.SideEffect { draftPrefs.edit().putString(draftKey, composerText).apply() }
     val selectedPhotoUris = remember { mutableStateListOf<Uri>() }
     var showPollBuilder by remember { mutableStateOf(false) }
     val pollOptions = remember { mutableStateListOf("", "") }

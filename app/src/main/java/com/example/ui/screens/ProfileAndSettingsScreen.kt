@@ -946,6 +946,14 @@ fun SettingsScreen(
             Text(tr("Log Out"))
         }
 
+        val legalLinks = androidx.compose.ui.platform.LocalUriHandler.current
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/privacy.html") }) {
+            Text("Privacy Policy")
+        }
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/terms.html") }) {
+            Text("Terms & Support")
+        }
+
         TextButton(
             onClick = { showDeleteConfirm = true },
             modifier = Modifier.align(Alignment.CenterHorizontally)

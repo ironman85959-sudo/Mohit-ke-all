@@ -1,0 +1,630 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+  // ---------- helpers ----------
+  function ok() { return request.auth != null; }
+  function live() {
+    return request.auth != null
+      && (request.auth.token.email_verified == true
+          || request.auth.token.firebase.sign_in_provider != 'password');
+  }
+  function admin() {
+    return request.auth != null
+      && request.auth.token.email == 'kuttabhai1222@gmail.com'
+      && request.auth.token.email_verified == true;
+  }
+  function clean(t) { return t is string && t.size() <= 2000; }
+  function keys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+  function mine(d) { return d.get('uid', d.get('userId', '')) == request.auth.uid; }
+  function isMember(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.members; }
+  function isGAdmin(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.admins; }
+
+  // ---------- users ----------
+  match /users/{u} {
+    allow read: if ok();
+    allow create: if live() && u == request.auth.uid;
+    allow update: if live() && (u == request.auth.uid || admin()
+      || keys().hasOnly(['requested','approved','followers','req','reqs','updatedAt']));
+    allow delete: if ok() && (u == request.auth.uid || admin());
+  }
+
+  // ---------- posts ----------
+  match /posts/{p} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update: if live() && (mine(resource.data) || admin()
+      || keys().hasOnly(['likes','votes','pollVotes','comments','commentsCount','collab','cok','collabAccepted','views','saves','updatedAt']));
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+
+  // ---------- reels ----------
+  match /reels/{r} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update: if live() && (mine(resource.data) || admin()
+      || keys().hasOnly(['likes','comments','commentsCount','views','updatedAt']));
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+
+  // ---------- stories ----------
+  match /stories/{s} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update: if live() && (mine(resource.data) || admin()
+      || keys().hasOnly(['likes','views','votes','pollVotes','comments','updatedAt']));
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+
+  // ---------- highlights ----------
+  match /highlights/{h} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update, delete: if ok() && (mine(resource.data) || admin());
+  }
+
+  // ---------- dreams ----------
+  match /dreams/{d} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update: if live() && (mine(resource.data) || admin()
+      || keys().hasOnly(['supports','updatesCount','updatedAt']));
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+
+  // ---------- 1-1 chats (web + Android dono) ----------
+  match /chats/{c} {
+    allow create: if live() && request.auth.uid in request.resource.data.members;
+    allow read: if ok() && request.auth.uid in resource.data.members;
+    allow update: if live() && request.auth.uid in resource.data.members;
+    match /messages/{m} {
+      allow read: if ok() && request.auth.uid in c.split('_');
+      allow create: if live() && request.auth.uid in c.split('_')
+        && request.resource.data.get('from', request.resource.data.get('senderId','')) == request.auth.uid
+        && clean(request.resource.data.get('text',''));
+      allow update: if live() && request.auth.uid in c.split('_')
+        && keys().hasOnly(['r','vo','seen','reactions','viewOnceOpened']);
+      allow delete: if ok() && request.auth.uid in c.split('_');
+    }
+  }
+
+  // ---------- group chat (web + Android dono) ----------
+  match /groups/{g} {
+    allow create: if live()
+      && request.resource.data.get('owner', request.resource.data.get('ownerId','')) == request.auth.uid
+      && request.auth.uid in request.resource.data.members
+      && request.auth.uid in request.resource.data.admins
+      && request.resource.data.members.size() <= 12;
+    allow read: if ok() && request.auth.uid in resource.data.members;
+    allow update: if live() && request.auth.uid in resource.data.members && (
+         keys().hasOnly(['last','lf','time','call','lastMessage','lastSenderId','updatedAt','callActive','callKind'])
+      || (request.auth.uid in resource.data.admins
+          && keys().hasOnly(['name','members','admins','last','lf','time','lastMessage','lastSenderId','updatedAt'])
+          && request.resource.data.members.size() <= 12)
+      || (keys().hasOnly(['members','admins','lastMessage','lastSenderId','updatedAt'])
+          && !(request.auth.uid in request.resource.data.members)
+          && request.resource.data.members.size() == resource.data.members.size() - 1
+          && request.resource.data.admins.hasOnly(resource.data.admins))
+    );
+    allow delete: if ok() && (resource.data.get('owner', resource.data.get('ownerId','')) == request.auth.uid || admin());
+    match /messages/{m} {
+      allow read: if ok() && isMember(g);
+      allow create: if live() && isMember(g)
+        && request.resource.data.get('from', request.resource.data.get('senderId','')) == request.auth.uid
+        && clean(request.resource.data.get('text',''));
+      allow update: if live() && isMember(g) && keys().hasOnly(['r','reactions']);
+      allow delete: if ok() && (resource.data.get('from', resource.data.get('senderId','')) == request.auth.uid || isGAdmin(g));
+    }
+  }
+
+  // ---------- NEW: Android comments / answers / updates (subcollections) ----------
+  match /posts/{p}/comments/{x} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data)
+      && clean(request.resource.data.get('text',''));
+    allow update: if live() && keys().hasOnly(['likes','updatedAt']);
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+  match /reels/{r}/comments/{x} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data)
+      && clean(request.resource.data.get('text',''));
+    allow update: if live() && keys().hasOnly(['likes','updatedAt']);
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+  match /stories/{s}/comments/{x} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data)
+      && clean(request.resource.data.get('text',''));
+    allow update: if live() && keys().hasOnly(['likes','updatedAt']);
+    allow delete: if ok() && (mine(resource.data) || admin());
+  }
+  match /stories/{s}/answers/{x} {
+    allow read: if ok() && (mine(resource.data) || resource.data.get('storyOwnerId','') == request.auth.uid
+      || mine(get(/databases/$(db)/documents/stories/$(s)).data) || admin());
+    allow create: if live() && mine(request.resource.data);
+    allow delete: if ok() && (mine(resource.data) || resource.data.get('storyOwnerId','') == request.auth.uid
+      || mine(get(/databases/$(db)/documents/stories/$(s)).data) || admin());
+  }
+  match /dreams/{d}/updates/{x} {
+    allow read: if ok();
+    allow create: if live() && mine(request.resource.data);
+    allow update: if live() && (mine(resource.data) || keys().hasOnly(['cheers','comments','updatedAt']));
+    allow delete: if ok() && (mine(resource.data) || admin()
+      || mine(get(/databases/$(db)/documents/dreams/$(d)).data));
+  }
+
+  // ---------- NEW: Android notifs / reports / private prefs ----------
+  match /notifs/{n} {
+    allow read, update, delete: if ok() && resource.data.get('to', resource.data.get('toUserId','')) == request.auth.uid;
+    allow create: if live() && request.resource.data.get('from', request.resource.data.get('fromUserId','')) == request.auth.uid;
+  }
+  match /reports/{r} {
+    allow create: if live() && request.resource.data.get('by', request.resource.data.get('reporterId','')) == request.auth.uid;
+    allow read, update, delete: if ok() && admin();
+  }
+  match /users/{u}/private/{d} {
+    allow read, write: if ok() && u == request.auth.uid;
+  }
+
+  // ---------- audio / video calls ----------
+  match /calls/{c} {
+    allow create: if live() && request.resource.data.host == request.auth.uid
+      && request.auth.uid in request.resource.data.members
+      && request.resource.data.members.size() <= 12
+      && request.resource.data.joined.size() <= 1;
+    allow read: if ok() && (request.auth.uid in resource.data.members || request.auth.uid in resource.data.ring);
+    allow update: if live() && request.auth.uid in resource.data.members
+      && keys().hasOnly(['joined','ring','status'])
+      && request.resource.data.joined.size() <= 8;
+    allow delete: if ok() && request.auth.uid in resource.data.members;
+    match /sig/{s} {
+      allow create: if live() && request.resource.data.from == request.auth.uid
+        && request.auth.uid in get(/databases/$(db)/documents/calls/$(c)).data.members;
+      allow read: if ok() && resource.data.to == request.auth.uid;
+      allow delete: if ok() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+  }
+
+  // ---------- live stream ----------
+  match /lives/{h} {
+    allow read: if ok();
+    allow create: if live() && h == request.auth.uid && request.resource.data.host == request.auth.uid;
+    allow update: if live() && (h == request.auth.uid
+      || (keys().hasOnly(['viewers','hearts']) && request.resource.data.viewers.size() <= 8));
+    allow delete: if ok() && (h == request.auth.uid || admin());
+    match /sig/{s} {
+      allow create: if live() && request.resource.data.from == request.auth.uid;
+      allow read: if ok() && resource.data.to == request.auth.uid;
+      allow delete: if ok() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+    match /chat/{m} {
+      allow read: if ok();
+      allow create: if live() && request.resource.data.from == request.auth.uid
+        && request.resource.data.t.size() <= 200 && clean(request.resource.data.t);
+      allow delete: if ok() && (h == request.auth.uid || resource.data.from == request.auth.uid || admin());
+    }
+  }
+    match /config/{id} {
+    allow read: if ok();
+    allow write: if admin();
+  }
+
+   // ---------- arcade games ----------
+  match /games/{id} {
+    allow read: if ok();
+    allow write: if admin();
+  }
+  match /gameFiles/{id} {
+    allow read: if ok();
+    allow write: if admin();
+  }
+
+  // ---------- coins / store / themes ----------
+  match /store/{sid} {
+    allow read: if ok();
+    allow write: if admin();
+  }
+
+  match /wallets/{u} {
+    allow read: if ok();
+    allow create, update, delete: if admin();
+  }
+
+  match /coupons/{c} {
+    allow get: if ok();
+    allow list: if admin();
+    allow write: if admin();
+    allow update: if ok()
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+      && request.resource.data.used == resource.data.used + 1
+      && request.resource.data.used <= resource.data.maxUses;
+  }
+
+  match /couponRedeems/{r} {
+    allow get: if ok();
+    allow list: if admin();
+    allow create: if ok() && request.resource.data.uid == request.auth.uid
+      && r == request.resource.data.code + '_' + request.auth.uid;
+    allow delete: if admin();
+  }
+
+  match /profileStyle/{pu} {
+    allow read: if ok();
+    allow create: if admin() || (ok() && pu == request.auth.uid && request.resource.data.premium == false && request.resource.data.badges.size() == 0);
+    allow update: if admin() || (ok() && pu == request.auth.uid
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bannerId', 'themeId'])
+      && (request.resource.data.bannerId == '' || request.resource.data.bannerId in get(/databases/$(db)/documents/wallets/$(pu)).data.owned)
+      && (request.resource.data.themeId == '' || request.resource.data.themeId in get(/databases/$(db)/documents/wallets/$(pu)).data.owned));
+    allow delete: if admin();
+  }
+
+  match /scores/{s} {
+    allow read: if ok();
+    allow create, update: if ok()
+      && request.resource.data.uid == request.auth.uid
+      && s.matches('.+_' + request.auth.uid)
+      && request.resource.data.score is int
+      && (resource == null || request.resource.data.score >= resource.data.score);
+    allow delete: if admin();
+  }
+
+  match /rewards/{rw} {
+    allow read: if ok();
+    allow write: if admin();
+  }
+    // ===== FILTROM ECONOMY START =====
+    function ecoIsAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'kuttabhai1222@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function ecoSigned() { return request.auth != null; }
+    function ecoP2(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function ecoMonthNow() {
+      return string(request.time.year()) + '-' + ecoP2(request.time.month());
+    }
+    function ecoDayNow() {
+      return string(request.time.year()) + '-' + ecoP2(request.time.month()) + '-' + ecoP2(request.time.day());
+    }
+    function ecoTaskReward(t) {
+      return {'verify': 5, 'checkin': 10, 'reels5': 20, 'game': 30, 'follow3': 40, 'profile': 50, 'postreel': 60}.get(t, 0);
+    }
+    function ecoDailyTask(t) { return t in ['checkin', 'reels5', 'game', 'postreel']; }
+
+    function ecoPurchaseOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let owned = r.get('owned', []);
+      let n = owned.size();
+      let newId = d.owned[n];
+      let item = get(/databases/$(db)/documents/store/$(newId)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'owned', 'updatedAt'])
+        && d.owned.size() == n + 1
+        && d.owned == owned.concat([newId])
+        && !(newId in owned)
+        && item.active == true
+        && item.get('premium', false) == false
+        && item.type == 'banner'
+        && newId.matches('pack_coin_.*')
+        && d.coins == r.coins - item.price
+        && d.coins >= 0;
+    }
+
+    function ecoCouponWalletOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let code = d.lastCoupon;
+      let rid = code + '_' + uid;
+      let cp = get(/databases/$(db)/documents/coupons/$(code)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastCoupon', 'updatedAt'])
+        && code is string
+        && cp.active == true
+        && (cp.expiresAt == 0 || cp.expiresAt > request.time.toMillis())
+        && d.coins == r.coins + cp.coins
+        && !exists(/databases/$(db)/documents/couponRedeems/$(rid))
+        && existsAfter(/databases/$(db)/documents/couponRedeems/$(rid));
+    }
+
+    function ecoTaskWalletOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let cid = d.lastClaim;
+      let cl = getAfter(/databases/$(db)/documents/claims/$(cid)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastClaim', 'updatedAt'])
+        && cid is string
+        && !exists(/databases/$(db)/documents/claims/$(cid))
+        && existsAfter(/databases/$(db)/documents/claims/$(cid))
+        && cl.uid == uid
+        && d.coins == r.coins + cl.reward;
+    }
+
+    function ecoRedeemWalletOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let rid = d.lastRedeem;
+      let rq = getAfter(/databases/$(db)/documents/redeemRequests/$(rid)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastRedeem', 'updatedAt'])
+        && rid is string
+        && !exists(/databases/$(db)/documents/redeemRequests/$(rid))
+        && existsAfter(/databases/$(db)/documents/redeemRequests/$(rid))
+        && rq.uid == uid
+        && rq.status == 'pending'
+        && d.coins == r.coins - rq.coins
+        && d.coins >= 0;
+    }
+
+    function ecoPromoWalletOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let pid = d.lastPromo;
+      let pr = getAfter(/databases/$(db)/documents/promotions/$(pid)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastPromo', 'updatedAt'])
+        && pid is string
+        && !exists(/databases/$(db)/documents/promotions/$(pid))
+        && existsAfter(/databases/$(db)/documents/promotions/$(pid))
+        && pr.uid == uid
+        && d.coins == r.coins - pr.coins
+        && d.coins >= 0;
+    }
+
+    match /wallets/{uid} {
+      allow get: if ecoSigned() && (request.auth.uid == uid || ecoIsAdmin());
+      allow list: if ecoIsAdmin();
+      allow create: if ecoSigned() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['coins', 'owned', 'updatedAt'])
+        && request.resource.data.coins == 0
+        && request.resource.data.owned.size() == 0;
+      allow create, update, delete: if ecoIsAdmin();
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoTaskWalletOk(uid);
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoRedeemWalletOk(uid);
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoPurchaseOk(uid);
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoCouponWalletOk(uid);
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoPromoWalletOk(uid);
+    }
+
+    function ecoOwns(uid, id) {
+      return id in get(/databases/$(db)/documents/wallets/$(uid)).data.get('owned', []);
+    }
+    function ecoBannerOk(uid) {
+      let b = request.resource.data.bannerId;
+      return b == '' || ecoOwns(uid, b)
+        || (resource.data.get('premium', false) == true
+            && get(/databases/$(db)/documents/store/$(b)).data.get('premium', false) == true);
+    }
+    function ecoThemeOk(uid) {
+      let t = request.resource.data.themeId;
+      return t == '' || ecoOwns(uid, t)
+        || (resource.data.get('premium', false) == true
+            && get(/databases/$(db)/documents/store/$(t)).data.get('premium', false) == true);
+    }
+
+    match /profileStyle/{uid} {
+      allow read: if ecoSigned();
+      allow create: if ecoSigned() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['bannerId', 'themeId', 'badges', 'premium'])
+        && request.resource.data.bannerId == ''
+        && request.resource.data.themeId == ''
+        && request.resource.data.badges.size() == 0
+        && request.resource.data.premium == false;
+      allow create, update, delete: if ecoIsAdmin();
+      allow update: if ecoSigned() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bannerId', 'themeId'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bannerId']) || ecoBannerOk(uid))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['themeId']) || ecoThemeOk(uid));
+    }
+
+    match /store/{itemId} {
+      allow read: if ecoSigned();
+      allow write: if ecoIsAdmin();
+    }
+
+    match /coupons/{code} {
+      allow get: if ecoSigned();
+      allow list: if ecoIsAdmin();
+      allow create, delete: if ecoIsAdmin();
+      allow update: if ecoIsAdmin()
+        || (ecoSigned()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+            && request.resource.data.used == resource.data.used + 1
+            && request.resource.data.used <= resource.data.maxUses
+            && !exists(/databases/$(db)/documents/couponRedeems/$(code + '_' + request.auth.uid))
+            && existsAfter(/databases/$(db)/documents/couponRedeems/$(code + '_' + request.auth.uid)));
+    }
+
+    match /couponRedeems/{rid} {
+      allow get: if ecoSigned() && (ecoIsAdmin() || rid.matches('.*_' + request.auth.uid));
+      allow list: if ecoIsAdmin();
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && rid == request.resource.data.code + '_' + request.auth.uid
+        && get(/databases/$(db)/documents/coupons/$(request.resource.data.code)).data.active == true;
+      allow delete: if ecoIsAdmin();
+    }
+
+    match /taskProgress/{uid} {
+      allow read: if ecoSigned() && (request.auth.uid == uid || ecoIsAdmin());
+      allow create, update: if ecoSigned() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['day', 'reels', 'game', 'posted', 'follows', 'updatedAt'])
+        && request.resource.data.reels <= 50
+        && request.resource.data.follows <= 1000;
+    }
+
+    match /claims/{cid} {
+      allow get: if ecoSigned() && (ecoIsAdmin() || cid.matches(request.auth.uid + '_.*'));
+      allow list: if ecoSigned() && (ecoIsAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['uid', 'task', 'period', 'reward', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.reward == ecoTaskReward(request.resource.data.task)
+        && request.resource.data.reward > 0
+        && request.resource.data.reward <= 60
+        && cid == request.auth.uid + '_' + request.resource.data.task + '_' + request.resource.data.period
+        && (ecoDailyTask(request.resource.data.task)
+              ? request.resource.data.period == ecoDayNow()
+              : request.resource.data.period == 'once');
+      allow delete: if ecoIsAdmin();
+    }
+
+    match /redeemOffers/{oid} {
+      allow read: if ecoSigned();
+      allow write: if ecoIsAdmin();
+    }
+
+    match /redeemRequests/{rid} {
+      allow get, list: if ecoSigned() && (ecoIsAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'offerId', 'rupees', 'coins', 'status', 'code', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.code == ''
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.active == true
+        && (get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt == 0
+            || get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt > request.time.toMillis())
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.coins == request.resource.data.coins
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.rupees == request.resource.data.rupees
+        && getAfter(/databases/$(db)/documents/wallets/$(request.auth.uid)).data.lastRedeem == rid;
+      allow update, delete: if ecoIsAdmin();
+    }
+
+    match /promoPlans/{pid} {
+      allow read: if ecoSigned();
+      allow write: if ecoIsAdmin();
+    }
+
+    match /promotions/{pid} {
+      allow read: if ecoSigned();
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['reelId', 'uid', 'planId', 'planName', 'coins', 'startsAt', 'endsAt', 'active'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.active == true
+        && get(/databases/$(db)/documents/promoPlans/$(request.resource.data.planId)).data.active == true
+        && (get(/databases/$(db)/documents/promoPlans/$(request.resource.data.planId)).data.expiresAt == 0
+            || get(/databases/$(db)/documents/promoPlans/$(request.resource.data.planId)).data.expiresAt > request.time.toMillis())
+        && get(/databases/$(db)/documents/promoPlans/$(request.resource.data.planId)).data.coins == request.resource.data.coins
+        && get(/databases/$(db)/documents/reels/$(request.resource.data.reelId)).data.userId == request.auth.uid
+        && request.resource.data.startsAt >= request.time.toMillis() - 300000
+        && request.resource.data.startsAt <= request.time.toMillis() + 300000
+        && request.resource.data.endsAt <= request.resource.data.startsAt
+             + get(/databases/$(db)/documents/promoPlans/$(request.resource.data.planId)).data.days * 86400000
+        && getAfter(/databases/$(db)/documents/wallets/$(request.auth.uid)).data.lastPromo == pid;
+      allow update, delete: if ecoIsAdmin();
+    }
+
+    match /scores/{sid} {
+      allow read: if ecoSigned();
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['month', 'game', 'gameName', 'uid', 'name', 'score', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && sid == request.resource.data.month + '_' + request.resource.data.game + '_' + request.auth.uid
+        && request.resource.data.month == ecoMonthNow()
+        && request.resource.data.game is string
+        && request.resource.data.game.matches('[A-Za-z0-9]{3,40}')
+        && request.resource.data.gameName is string
+        && request.resource.data.gameName.size() <= 24
+        && request.resource.data.score is int
+        && request.resource.data.score > 0
+        && request.resource.data.score <= 1000000
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30;
+      allow update: if ecoSigned() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score', 'name', 'gameName', 'updatedAt'])
+        && request.resource.data.score > resource.data.score
+        && request.resource.data.score <= 1000000
+        && resource.data.month == ecoMonthNow();
+      allow delete: if ecoIsAdmin();
+    }
+
+    match /rewards/{rid} {
+      allow read, write: if ecoIsAdmin();
+    }
+     // ===== DIAMOND SHOP =====
+    function shopAdmin() {
+      return request.auth != null && request.auth.token.email == 'kuttabhai1222@gmail.com'
+             && request.auth.token.email_verified == true;
+    }
+    function prices() {
+      return {'rose':20,'forest':20,'matrix':30,'sunset':30,'lavender':40,'ice':40,'coffee':50,'candy':50,
+        'wp_ocean':15,'wp_sunset':15,'wp_mint':15,'wp_galaxy':40,'wp_candy':20,'wp_lavender':20,'wp_forest':20,'wp_sky':15,'wp_rose':25,'wp_peach':20,'wp_midnight':40,'wp_aurora':50,'wp_lava':40,'wp_gold':80,'wp_emerald':40,'wp_ruby':30,'wp_sapphire':30,'wp_coffee':25,'wp_neon':60,'wp_cyber':60,'wp_sakura':35,'wp_desert':25,'wp_storm':25,'wp_space':50,'wp_berry':35,'wp_lime':25,'wp_coral':30,'wp_ice':35,'wp_wine':30,'wp_royal':80};
+    }
+    match /dwallets/{uid} {
+      allow read: if shopAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if shopAdmin();
+      allow create: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['themeId'])
+                    && request.resource.data.themeId in ['', 'ocean', 'paper'];
+      allow update: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['themeId'])
+                    && (request.resource.data.themeId in ['', 'ocean', 'paper']
+                        || request.resource.data.themeId in resource.data.get('owned', [])
+                        || (request.resource.data.themeId in ['gold','neon','royal','crimson']
+                            && get(/databases/$(db)/documents/profileStyle/$(uid)).data.premium == true));
+      allow update: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owned','diamonds'])
+                    && request.resource.data.owned.size() == resource.data.get('owned', []).size() + 1
+                    && request.resource.data.owned.hasAll(resource.data.get('owned', []))
+                    && !(request.resource.data.owned[resource.data.get('owned', []).size()] in resource.data.get('owned', []))
+                    && request.resource.data.diamonds == resource.data.diamonds - prices()[request.resource.data.owned[resource.data.get('owned', []).size()]]
+                    && request.resource.data.diamonds >= 0;
+    }
+    match /purchases/{utr} {
+      allow read: if shopAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null && utr.matches('^[0-9]{12}$')
+                    && request.resource.data.keys().hasOnly(['uid','name','pack','status','at','creator'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.pack in ['d50','d120','d350','premium','sub']
+                    && (request.resource.data.pack != 'sub' || request.resource.data.creator is string);
+      allow update: if shopAdmin()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+    match /config/payment {
+      allow read: if request.auth != null;
+      allow write: if shopAdmin();
+    }
+    match /profileStyle/{uid} {
+      allow write: if shopAdmin();
+    }
+
+    // ===== EXCLUSIVE =====
+    function followsCreator(c) {
+      return get(/databases/$(db)/documents/users/$(request.auth.uid)).data.following.hasAny([c])
+             && (get(/databases/$(db)/documents/users/$(c)).data.privateProfile == false
+                 || request.auth.uid in get(/databases/$(db)/documents/users/$(c)).data.approved);
+    }
+    match /exclusive/{creator}/followers/{id} {
+      allow read: if request.auth != null && (request.auth.uid == creator || shopAdmin() || followsCreator(creator));
+      allow create, delete: if request.auth != null && request.auth.uid == creator;
+    }
+    match /exclusive/{creator}/subs/{id} {
+      allow read: if request.auth != null && (request.auth.uid == creator || shopAdmin()
+                  || get(/databases/$(db)/documents/subs/$(creator + '_' + request.auth.uid)).data.until > request.time);
+      allow create, delete: if request.auth != null && request.auth.uid == creator;
+    }
+    match /subs/{id} {
+      allow write: if shopAdmin();
+    }
+
+    // ===== DIAMOND BANNER KHAREEDNA =====
+    match /dwallets/{uid} {
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['diamonds', 'lastBanner'])
+        && get(/databases/$(db)/documents/store/$(request.resource.data.lastBanner)).data.type == 'banner'
+        && get(/databases/$(db)/documents/store/$(request.resource.data.lastBanner)).data.get('premium', false) == false
+        && get(/databases/$(db)/documents/store/$(request.resource.data.lastBanner)).data.get('active', true) == true
+        && request.resource.data.diamonds == resource.data.diamonds
+             - get(/databases/$(db)/documents/store/$(request.resource.data.lastBanner)).data.price
+        && request.resource.data.diamonds >= 0;
+    }
+    match /wallets/{uid} {
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owned', 'updatedAt'])
+        && getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.diamonds
+             < get(/databases/$(db)/documents/dwallets/$(uid)).data.diamonds
+        && !(getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.lastBanner in resource.data.owned)
+        && request.resource.data.owned == resource.data.owned.concat(
+             [getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.lastBanner]);
+    }
+  }
+}

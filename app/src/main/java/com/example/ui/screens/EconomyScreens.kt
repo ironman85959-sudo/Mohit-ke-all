@@ -174,7 +174,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Banners", "Themes", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
+                    listOf("Banners", "Themes", "Wallpapers", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t) })
                     }
                 }
@@ -182,6 +182,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
 
                 when (tab) {
                     "Earn" -> EarnTab(eco = eco, vm = vm, uid = uid, modifier = Modifier.weight(1f))
+                    "Wallpapers" -> com.example.util.ChatWallpaper.Grid(Modifier.weight(1f).fillMaxWidth())
                     "Diamonds" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Diamonds kharido aur app themes yahan se lo.")
                         StoreButton(vm)

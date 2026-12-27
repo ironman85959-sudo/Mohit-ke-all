@@ -10,9 +10,18 @@ jobs:
           repository: ironman85959-sudo/ironman85959-sudo.github.io
           path: site
       - run: |
-          echo '{"hosting":{"site":"neolab-technologies","public":"site","ignore":[".git/**",".github/**"]}}' > firebase.json
+          echo '{"hosting":{"site":"neolab-technologies","public":"site","ignore":[".git/**",".github/**"],"headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"}]}]}}' > firebase.json
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: filtrom-dd311
           channelId: live
+      - name: Check live site
+        run: |
+          sleep 10
+          B=https://neolab-technologies.web.app
+          curl -s $B/ > live.html
+          cmp live.html site/index.html && echo "HOME MATCHES" || echo "HOME DIFFERS"
+          curl -s $B/fx.js | cmp - site/fx.js && echo "FX MATCHES" || echo "FX DIFFERS"
+          curl -sI $B/ | grep -i cache-control
+          grep -oE 'Meet the founders|Common questions|fx\.js\?v=7' live.html | sort | uniq -c

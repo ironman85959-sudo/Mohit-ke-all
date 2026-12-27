@@ -172,6 +172,7 @@ private fun FiltromMainScaffold(
     var showStoryEditor by remember { mutableStateOf(false) }
     var showCreateMenu by remember { mutableStateOf(false) }
     var openReelStudio by remember { mutableStateOf(false) }
+    var showGoLive by remember { mutableStateOf(false) }
     var viewerStories by remember { mutableStateOf<List<StoryItem>?>(null) }
 
     fun clearOverlays() {
@@ -461,12 +462,14 @@ private fun FiltromMainScaffold(
             title = { androidx.compose.material3.Text("Upload") },
             text = {
                 androidx.compose.foundation.layout.Column {
-                    listOf("Reel", "Post", "Story").forEach { kind ->
+                    listOf("Reel", "Post", "Story", "Dream", "Live").forEach { kind ->
                         androidx.compose.material3.TextButton(onClick = {
                             showCreateMenu = false
                             when (kind) {
                                 "Reel" -> { openReelStudio = true; selectedTab = 1 }
                                 "Post" -> selectedTab = 0
+                                "Dream" -> selectedTab = 2
+                                "Live" -> showGoLive = true
                                 else -> showStoryEditor = true
                             }
                         }) { androidx.compose.material3.Text(kind) }
@@ -475,6 +478,9 @@ private fun FiltromMainScaffold(
             },
             confirmButton = {}
         )
+    }
+    if (showGoLive) {
+        com.example.ui.call.GoLiveDialog(vm, onDismiss = { showGoLive = false })
     }
     if (showStoryEditor) {
         StoryEditorDialog(vm = vm, onDismiss = { showStoryEditor = false })

@@ -810,10 +810,12 @@ class FiltromViewModel(
         overlaySummary: String?,
         soundName: String?,
         onDone: () -> Unit,
-        soundUrl: String? = null
+        soundUrl: String? = null,
+        description: String = ""
     ) {
         val me = currentProfile() ?: return
         if (caption.isNotBlank() && !checkSafety(caption)) return
+        if (description.isNotBlank() && !checkSafety(description)) return
         viewModelScope.launch {
             emitToast("Reel background me upload ho rahi hai.")
             val queued = runCatching {
@@ -828,7 +830,7 @@ class FiltromViewModel(
                     val request = androidx.work.OneTimeWorkRequestBuilder<com.example.service.UploadReelWorker>()
                         .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
                         .setInputData(androidx.work.workDataOf(
-                            "uid" to currentUserId, "video" to video.path, "thumb" to thumb?.path, "caption" to caption,
+                            "uid" to currentUserId, "video" to video.path, "thumb" to thumb?.path, "caption" to caption, "description" to description,
                             "filter" to filterName, "overlay" to overlaySummary, "sound" to soundName, "soundUrl" to soundUrl
                         ))
                         .build()
@@ -843,10 +845,11 @@ class FiltromViewModel(
         }
     }
 
-    fun editReelCaption(reelId: String, caption: String) {
+    fun editReelCaption(reelId: String, caption: String, description: String) {
+        if (description.isNotBlank() && !checkSafety(description)) return
         if (caption.isNotBlank() && !checkSafety(caption)) return
         viewModelScope.launch {
-            feedRepo.editReelCaption(reelId, caption)
+            feedRepo.editReelCaption(reelId, caption, description)
                 .onSuccess { emitToast("Caption update ho gaya.") }
                 .onFailure { emitToast("Caption update nahi hua.") }
         }

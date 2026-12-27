@@ -235,7 +235,7 @@ fun ReelsScreen(
                                 showStudio = true
                             },
                             onDelete = { vm.deleteReel(reel.id) },
-                            onEdit = { vm.editReelCaption(reel.id, it) }
+                            onEdit = { c, desc -> vm.editReelCaption(reel.id, c, desc) }
                         )
                     }
                 }
@@ -384,7 +384,7 @@ private fun ReelPlayerCard(
     onSave: () -> Unit,
     onUseSound: (String, String?) -> Unit,
     onDelete: () -> Unit,
-    onEdit: (String) -> Unit
+    onEdit: (String, String) -> Unit
 ) {
     val liked = currentUserId in reel.likes
     val isMine = reel.userId == currentUserId
@@ -547,6 +547,9 @@ private fun ReelPlayerCard(
                 if (reel.caption.isNotBlank()) {
                     Text(reel.caption, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                 }
+                if (reel.description.isNotBlank()) {
+                    Text(reel.description, color = Color.White, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${reel.views.size} views", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     reel.soundName?.let { snd ->
@@ -607,13 +610,19 @@ private fun ReelPlayerCard(
                 if (isMine) {
                     var editing by remember { mutableStateOf(false) }
                     var newCaption by remember(reel.id) { mutableStateOf(reel.caption) }
-                    TextButton(onClick = { newCaption = reel.caption; editing = true }) { Text("Edit") }
+                    var newDescription by remember(reel.id) { mutableStateOf(reel.description) }
+                    TextButton(onClick = { newCaption = reel.caption; newDescription = reel.description; editing = true }) { Text("Edit") }
                     if (editing) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { editing = false },
-                            title = { Text("Caption edit karo") },
-                            text = { androidx.compose.material3.OutlinedTextField(value = newCaption, onValueChange = { newCaption = it }) },
-                            confirmButton = { TextButton(onClick = { onEdit(newCaption); editing = false }) { Text("Save") } },
+                            title = { Text("Reel edit karo") },
+                            text = {
+                                Column {
+                                    androidx.compose.material3.OutlinedTextField(value = newCaption, onValueChange = { newCaption = it }, label = { Text("Title / caption") })
+                                    androidx.compose.material3.OutlinedTextField(value = newDescription, onValueChange = { newDescription = it }, label = { Text("Description") })
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { onEdit(newCaption, newDescription); editing = false }) { Text("Save") } },
                             dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
                         )
                     }
@@ -645,6 +654,7 @@ fun ReelStudioDialog(
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var caption by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
     var filterName by remember { mutableStateOf("Normal") }
     var overlayText by remember { mutableStateOf("") }
     var soundName by remember { mutableStateOf(presetSound ?: "Original Audio") }
@@ -1187,6 +1197,13 @@ fun ReelStudioDialog(
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth().testTag("reel_caption_input")
                 )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description") },
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedButton(
                     onClick = {
@@ -1302,6 +1319,7 @@ fun ReelStudioDialog(
                                 videoUri = uri,
                                 thumbBitmap = extractVideoThumb(context, uri, thumbSec),
                                 caption = caption,
+                                description = description,
                                 filterName = filterName,
                                 overlaySummary = summary,
                                 soundName = soundName,
@@ -1355,6 +1373,7 @@ fun ReelStudioDialog(
                                     videoUri = fileUri,
                                     thumbBitmap = extractVideoThumb(context, fileUri, thumbSec),
                                     caption = caption,
+                                    description = description,
                                     filterName = filterName,
                                     overlaySummary = summary,
                                     soundName = soundName,

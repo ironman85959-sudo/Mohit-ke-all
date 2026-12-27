@@ -52,7 +52,8 @@ class UploadReelWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val thumbUrl = thumb?.let { BitmapFactory.decodeFile(it.path) }?.let { media.uploadBitmap(it, true).getOrNull() }
             FeedAndContentRepository(applicationContext).createReel(
                 me, videoUrl, thumbUrl, inputData.getString("caption") ?: "", inputData.getString("filter"),
-                inputData.getString("overlay"), inputData.getString("sound"), inputData.getString("soundUrl")
+                inputData.getString("overlay"), inputData.getString("sound"), inputData.getString("soundUrl"),
+                description = inputData.getString("description") ?: ""
             ).getOrThrow()
             video.delete()
             thumb?.delete()

@@ -173,6 +173,7 @@ data class ReelItem(
     val videoUrl: String = "",
     val thumbUrl: String? = null,
     val caption: String = "",
+    val description: String = "",
     val filterName: String? = null,
     val overlaySummary: String? = null,
     val soundName: String? = null,

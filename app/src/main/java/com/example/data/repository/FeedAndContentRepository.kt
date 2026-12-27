@@ -543,8 +543,8 @@ class FeedAndContentRepository(
                 }.sortedBy { it.createdAt?.toDate()?.time ?: 0L }
             }
 
-    suspend fun editReelCaption(reelId: String, caption: String): Result<Unit> = runCatching {
-        db.collection("reels").document(reelId).update("caption", caption.trim()).await()
+    suspend fun editReelCaption(reelId: String, caption: String, description: String): Result<Unit> = runCatching {
+        db.collection("reels").document(reelId).update("caption", caption.trim().take(500), "description", description.trim().take(2000)).await()
         Unit
     }
 
@@ -556,7 +556,8 @@ class FeedAndContentRepository(
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        soundUrl: String?
+        soundUrl: String?,
+        description: String = ""
     ): Result<String> = runSafe(OperationType.CREATE, "reels") {
         val uid = requireUid()
         val id = randomId("rl")
@@ -578,6 +579,7 @@ class FeedAndContentRepository(
             "videoUrl" to videoUrl.take(2048),
             "thumbUrl" to thumbUrl?.takeIf { it.length <= 300000 },
             "caption" to caption.trim().take(500),
+            "description" to description.trim().take(2000),
             "filterName" to filterName?.take(40),
             "overlaySummary" to overlaySummary?.take(300),
             "soundName" to soundName?.take(80),

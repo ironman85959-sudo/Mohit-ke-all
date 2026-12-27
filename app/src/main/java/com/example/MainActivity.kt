@@ -13,7 +13,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.example.util.AppLang.load(this)
-        com.example.ui.components.initAds(this)
+        // Ads pehla screen banne ke baad shuru hon, taaki app jaldi khule
+        window.decorView.postDelayed({ com.example.ui.components.initAds(applicationContext) }, 2000)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
             com.example.ui.auth.AgeGate { FiltromRootApp() }

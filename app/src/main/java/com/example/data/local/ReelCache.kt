@@ -9,7 +9,11 @@ import java.net.URL
 object ReelCache {
     private fun file(c: Context, url: String) = File(File(c.cacheDir, "reels").apply { mkdirs() }, "${url.hashCode()}.mp4")
 
-    fun uri(c: Context, url: String): Uri = file(c, url).let { if (it.exists()) Uri.fromFile(it) else Uri.parse(url) }
+    /** Cloudinary video ko chhota (720px, H.264) mangwata hai, taaki har phone pe jaldi chale. */
+    private fun light(url: String) =
+        if ("res.cloudinary.com" in url) url.replace("/video/upload/", "/video/upload/c_limit,w_720,q_auto,vc_h264/") else url
+
+    fun uri(c: Context, url: String): Uri = file(c, url).let { if (it.exists()) Uri.fromFile(it) else Uri.parse(light(url)) }
 
     fun fetch(c: Context, url: String) {
         val target = file(c, url)
@@ -18,7 +22,7 @@ object ReelCache {
         runCatching {
             if (System.currentTimeMillis() - part.lastModified() > 600_000) part.delete() // adhoora purana download
             if (!part.createNewFile()) return
-            URL(url).openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+            URL(light(url)).openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
             part.renameTo(target)
         }
         part.delete()

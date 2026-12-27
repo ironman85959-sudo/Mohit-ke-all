@@ -49,12 +49,12 @@ class FeedAndContentRepository(
         combine(
             db.collection("posts")
                 .orderBy("time", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(500)
+                .limit(100)
                 .snapshots(),
             // Purane Android posts me "time" nahi tha, unme sirf "createdAt" hai
             db.collection("posts")
                 .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(500)
+                .limit(100)
                 .snapshots(),
             db.collection("users").snapshots()
         ) { webSnap, androidSnap, usersSnap ->
@@ -479,15 +479,15 @@ class FeedAndContentRepository(
             safeDocs(
                 db.collection("reels")
                     .orderBy("time", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                    .limit(500)
+                    .limit(100)
             ),
             safeDocs(
                 db.collection("reels")
                     .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                    .limit(500)
+                    .limit(100)
             ),
             // Purani strict rules ke liye: sirf published reels
-            safeDocs(db.collection("reels").whereEqualTo("published", true).limit(500)),
+            safeDocs(db.collection("reels").whereEqualTo("published", true).limit(100)),
             db.collection("users").snapshots()
         ) { webDocs, androidDocs, publishedDocs, usersSnap ->
             val users = usersSnap.documents.associate { it.id to it.data.orEmpty() }

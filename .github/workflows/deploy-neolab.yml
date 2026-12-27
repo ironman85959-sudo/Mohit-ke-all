@@ -21,7 +21,8 @@ jobs:
           sleep 10
           B=https://neolab-technologies.web.app
           curl -s $B/ > live.html
-          cmp live.html site/index.html && echo "HOME MATCHES" || echo "HOME DIFFERS"
-          curl -s $B/fx.js | cmp - site/fx.js && echo "FX MATCHES" || echo "FX DIFFERS"
-          curl -sI $B/ | grep -i cache-control
-          grep -oE 'Meet the founders|Common questions|fx\.js\?v=7' live.html | sort | uniq -c
+          H=$(cmp -s live.html site/index.html && echo same || echo differs)
+          F=$(curl -s $B/fx.js | cmp -s - site/fx.js && echo same || echo differs)
+          C=$(curl -sI $B/ | grep -i cache-control | tr -d '\r')
+          N=$(grep -oE 'Meet the founders|Common questions|fx\.js\?v=7' live.html | sort -u | tr '\n' ',')
+          echo "::notice::home=$H fx=$F $C found=$N"

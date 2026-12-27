@@ -18,7 +18,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           git clone -q https://github.com/ironman85959-sudo/ironman85959-sudo.github.io "$RUNNER_TEMP/web"
           mkdir -p "$RUNNER_TEMP/work/public" && cd "$RUNNER_TEMP/work"
-          cp "$RUNNER_TEMP"/web/{index.html,banner.jpg,logo.png,mark.png,app-ads.txt} public/
+          cp "$RUNNER_TEMP"/web/{*.html,page.css,banner.jpg,logo.png,mark.png,app-ads.txt} public/
           echo '{"hosting":{"site":"neolab-technologies","public":"public"}}' > firebase.json
           {
             npx -y firebase-tools@14.0.0 hosting:sites:create neolab-technologies --project filtrom-dd311 --non-interactive || true

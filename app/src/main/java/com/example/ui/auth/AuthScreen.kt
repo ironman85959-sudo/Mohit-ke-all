@@ -144,26 +144,7 @@ fun AuthScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = ageConfirmed,
-                        onCheckedChange = { ageConfirmed = it },
-                        modifier = Modifier.testTag("age_confirm_checkbox")
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = tr("I confirm I am at least 10 years old"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+
 
                 if (errorMessage != null) {
                     Spacer(Modifier.height(12.dp))

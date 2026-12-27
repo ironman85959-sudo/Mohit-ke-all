@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.postDelayed({ com.example.ui.components.initAds(applicationContext) }, 2000)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
-            com.example.ui.auth.AgeGate { FiltromRootApp() }
+            com.example.ui.auth.AgeGate { com.example.ui.auth.BirthdayGate { FiltromRootApp() } }
         }
     }
 

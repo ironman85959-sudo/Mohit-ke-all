@@ -13,7 +13,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
 
-private const val MIN_AGE = 13
+private const val MIN_AGE = 10
 
 /** Ek baar birth year aur Terms poochta hai. */
 @Composable
@@ -39,6 +39,7 @@ fun AgeGate(content: @Composable () -> Unit) {
                 Text("Sorry, you cannot use Filtrom right now.")
             } else {
                 Text("What year were you born?")
+                Text("Under 18? Ask a parent before using Filtrom.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = year,

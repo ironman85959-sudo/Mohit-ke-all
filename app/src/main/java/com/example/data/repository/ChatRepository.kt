@@ -77,6 +77,7 @@ class ChatRepository(
         forwarded: Boolean = false
     ): Result<String> = runSafe(OperationType.WRITE, "chats/send") {
         val uid = requireUid()
+        check(!MinorGuard.blocked(uid, peerUid)) { MinorGuard.MESSAGE }
         val chatId = FiltromUtils.dmChatId(uid, peerUid)
         val chatRef = db.collection("chats").document(chatId)
         val snap = chatRef.get().await()

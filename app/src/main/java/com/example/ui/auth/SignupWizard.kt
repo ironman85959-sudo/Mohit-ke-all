@@ -67,6 +67,7 @@ fun SignupWizard(onClose: () -> Unit, onSignedIn: () -> Unit) {
                 val res = FirebaseAuth.getInstance().createUserWithEmailAndPassword(values[0].trim(), values[1]).await()
                 val user = res.user!!
                 user.updateProfile(userProfileChangeRequest { displayName = values[4] }).await()
+                agePrefs(context).edit().putInt("year_${user.uid}", year).apply()
                 saveYear(user.uid, year)
                 runCatching { user.sendEmailVerification().await() }
                 onSignedIn()
@@ -114,6 +115,21 @@ fun SignupWizard(onClose: () -> Unit, onSignedIn: () -> Unit) {
     }
 }
 
+/** Profile par "minor" nishaan lagata hai; naye account me profile banne tak ruk kar dobara koshish. */
+private suspend fun syncMinor(context: Context, uid: String) {
+    val user = FirebaseFirestore.getInstance().collection("users").document(uid)
+    repeat(20) {
+        val done = runCatching {
+            val local = agePrefs(context).getInt("year_$uid", 0)
+            val year = if (local != 0) local else user.collection("private").document("prefs").get().await().getLong("birthYear")?.toInt()
+            if (year != null) user.update("minor", thisYear() - year < 18).await()
+            year != null
+        }.getOrDefault(false)
+        if (done) return
+        kotlinx.coroutines.delay(5000)
+    }
+}
+
 /** Google se aaye ya purane account jinka birth year nahi hai, unse ek baar poochta hai. */
 @Composable
 fun BirthdayGate(content: @Composable () -> Unit) {
@@ -131,6 +147,7 @@ fun BirthdayGate(content: @Composable () -> Unit) {
         ask = false
         val id = uid ?: return@LaunchedEffect
         val prefs = agePrefs(context)
+        launch { syncMinor(context, id) }
         if (prefs.getBoolean("birth_$id", false)) return@LaunchedEffect
         val pending = prefs.getInt("pending_year", 0)
         val known = pending != 0 || runCatching {
@@ -153,7 +170,9 @@ fun BirthdayGate(content: @Composable () -> Unit) {
                 Button(enabled = year != null && year in 1900..thisYear(), onClick = {
                     val id = uid ?: return@Button
                     if (thisYear() - year!! >= MIN_AGE) {
+                        agePrefs(context).edit().putInt("year_$id", year).apply()
                         saveYear(id, year)
+                        FirebaseFirestore.getInstance().collection("users").document(id).update("minor", thisYear() - year < 18)
                         agePrefs(context).edit().putBoolean("birth_$id", true).apply()
                     } else {
                         auth.signOut()

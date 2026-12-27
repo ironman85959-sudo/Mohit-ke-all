@@ -299,6 +299,9 @@ object CallManager {
         precheck(kind)?.let { return it }
         val all = (members + me).distinct().take(12)
         return try {
+            for (peer in all.filter { it != me }) {
+                if (com.example.data.repository.MinorGuard.blocked(me, peer)) return com.example.data.repository.MinorGuard.MESSAGE
+            }
             val ref = db.collection("calls").document()
             val ring = all.filter { it != me }
             ref.set(

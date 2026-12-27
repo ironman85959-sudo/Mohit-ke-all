@@ -1,4 +1,4 @@
-name: Neolab Site (contact email)
+name: Neolab Site (assistant)
 on:
   push:
     branches: [neolab-site]

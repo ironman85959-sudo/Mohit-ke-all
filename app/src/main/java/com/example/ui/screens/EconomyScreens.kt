@@ -346,7 +346,6 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val eco = remember { EconomyRepository() }
     val storeItems by remember { eco.observeStore() }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val coupons by remember { eco.observeCoupons() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val usersState by vm.usersState.collectAsStateWithLifecycle()
     val users = (usersState as? UiState.Success)?.data.orEmpty()
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
@@ -373,10 +372,6 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { pickedUri = it }
 
     // ---- coupon ----
-    var cCode by remember { mutableStateOf("") }
-    var cCoins by remember { mutableStateOf("") }
-    var cMax by remember { mutableStateOf("") }
-    var cDays by remember { mutableStateOf("0") }
 
     // ---- monthly ----
     var monthOffset by remember { mutableStateOf(0) }
@@ -582,47 +577,6 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 },
                 dismissButton = { TextButton(onClick = { priceTarget = null }) { Text("Cancel") } }
             )
-        }
-
-        // ===== 3. Coupons =====
-        Section("🎟 Coupon codes") {
-            OutlinedTextField(value = cCode, onValueChange = { cCode = it.uppercase().take(24) }, label = { Text("Code (jaise DIWALI500)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = cCoins, onValueChange = { cCoins = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Coins") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = cMax, onValueChange = { cMax = it.filter { c -> c.isDigit() }.take(7) }, label = { Text("Max users") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = cDays, onValueChange = { cDays = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Days (0=forever)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-            }
-            Button(onClick = {
-                scope.launch {
-                    val err = eco.adminSaveCoupon(cCode, cCoins.toLongOrNull() ?: 0L, cMax.toLongOrNull() ?: 0L, cDays.toIntOrNull() ?: 0)
-                    toast(err ?: "Coupon ban gaya ✔")
-                    if (err == null) { cCode = ""; cCoins = ""; cMax = "" }
-                }
-            }) { Text("Create coupon") }
-            coupons.forEach { c ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.code, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${c.coins} coins · ${c.used}/${c.maxUses} used" +
-                                (if (c.expiresAt > 0) " · till " + java.text.DateFormat.getDateInstance().format(java.util.Date(c.expiresAt)) else "") +
-                                if (!c.active) " · OFF" else "",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminSetCouponActive(c.code, !c.active) } } }) { Text(if (c.active) "Off" else "On") }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminDeleteCoupon(c.code) } } }) { Text("Delete") }
-                }
-            }
         }
 
         // ===== 4. Monthly leaderboard reward =====

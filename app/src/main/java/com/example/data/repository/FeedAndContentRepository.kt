@@ -552,10 +552,14 @@ class FeedAndContentRepository(
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        soundUrl: String?
+        soundUrl: String?,
+        description: String = "",
+        reelId: String? = null
     ): Result<String> = runSafe(OperationType.CREATE, "reels") {
         val uid = requireUid()
-        val id = randomId("rl")
+        val id = reelId ?: randomId("rl")
+        // upload retry par wahi reel dobara na bane (likes/views reset ho jate)
+        if (reelId != null && db.collection("reels").document(id).get().await().exists()) return@runSafe id
         val payload = hashMapOf<String, Any?>(
             // web schema
             "uid" to uid,
@@ -574,6 +578,7 @@ class FeedAndContentRepository(
             "videoUrl" to videoUrl.take(2048),
             "thumbUrl" to thumbUrl?.takeIf { it.length <= 300000 },
             "caption" to caption.trim().take(500),
+            "description" to description.trim().take(2000),
             "filterName" to filterName?.take(40),
             "overlaySummary" to overlaySummary?.take(300),
             "soundName" to soundName?.take(80),

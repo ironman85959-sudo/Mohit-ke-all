@@ -22,7 +22,8 @@ class ReelDraftStore(private val context: Context) {
         val trimEndSec: Float,
         val savedAt: Long,
         /** D3d: poora edit state (JSON file) save hai ya nahi. Purane drafts me false. */
-        val hasState: Boolean = false
+        val hasState: Boolean = false,
+        val description: String = ""
     )
 
     private val dir = File(context.filesDir, "reel_drafts").apply { mkdirs() }
@@ -47,7 +48,8 @@ class ReelDraftStore(private val context: Context) {
                     speedLabel = o.optString("speedLabel", "1.0x"),
                     trimEndSec = o.optDouble("trimEndSec", 30.0).toFloat(),
                     savedAt = o.optLong("savedAt"),
-                    hasState = File(dir, "${o.getString("id")}.json").exists()
+                    hasState = File(dir, "${o.getString("id")}.json").exists(),
+                    description = o.optString("description")
                 )
             }.sortedByDescending { it.savedAt }
         } catch (_: Exception) {
@@ -67,7 +69,8 @@ class ReelDraftStore(private val context: Context) {
         speedLabel: String,
         trimEndSec: Float,
         stateJson: String? = null,
-        layerBitmaps: Map<Long, Bitmap> = emptyMap()
+        layerBitmaps: Map<Long, Bitmap> = emptyMap(),
+        description: String = ""
     ): Draft {
         val id = existingId ?: "d${System.currentTimeMillis()}"
         val target = File(dir, "$id.mp4")
@@ -87,7 +90,8 @@ class ReelDraftStore(private val context: Context) {
         val draft = Draft(
             id, target.absolutePath, caption, filterName, overlayText,
             soundName, soundUrl, speedLabel, trimEndSec, System.currentTimeMillis(),
-            hasState = File(dir, "$id.json").exists()
+            hasState = File(dir, "$id.json").exists(),
+            description = description
         )
         val all = list().filter { it.id != id } + draft
         persist(all)
@@ -127,6 +131,7 @@ class ReelDraftStore(private val context: Context) {
                     .put("speedLabel", it.speedLabel)
                     .put("trimEndSec", it.trimEndSec.toDouble())
                     .put("savedAt", it.savedAt)
+                    .put("description", it.description)
             )
         }
         prefs.edit().putString("items", arr.toString()).apply()

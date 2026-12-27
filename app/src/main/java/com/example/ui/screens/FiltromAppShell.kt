@@ -255,8 +255,9 @@ private fun FiltromMainScaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = {
                 Column {
-                    if (vm.reelUploads > 0 || vm.retryReelUpload != null) {
-                        UploadStatusBar(vm)
+                    val uploads by vm.reelUploadStatus.collectAsStateWithLifecycle()
+                    if (uploads.active > 0 || uploads.failedId != null) {
+                        UploadStatusBar(vm, uploads)
                     }
                     SnackbarHost(snackbarHostState)
                 }
@@ -546,21 +547,22 @@ private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onCli
 }
 
 @Composable
-private fun UploadStatusBar(vm: FiltromViewModel) {
+private fun UploadStatusBar(vm: FiltromViewModel, status: com.example.data.upload.ReelUploader.Status) {
     androidx.compose.material3.Surface(
         tonalElevation = 6.dp,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vm.reelUploads > 0) {
-                Text(tr("Uploading reel… keep the app open"), style = MaterialTheme.typography.labelLarge)
+            val failedId = status.failedId
+            if (failedId == null) {
+                Text(tr("Uploading reel in background…"), style = MaterialTheme.typography.labelLarge)
                 androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 Text(tr("Reel upload failed"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Button(onClick = { vm.retryReelUpload?.invoke() }) { Text(tr("Retry")) }
-                    androidx.compose.material3.TextButton(onClick = { vm.retryReelUpload = null }) { Text(tr("Close")) }
+                    androidx.compose.material3.Button(onClick = { vm.retryReelUpload(failedId) }) { Text(tr("Retry")) }
+                    androidx.compose.material3.TextButton(onClick = { vm.discardReelUpload(failedId) }) { Text(tr("Close")) }
                 }
             }
         }

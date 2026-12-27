@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -410,12 +412,29 @@ fun ReelEditorPanel(
     val outLen = state.outputLength()
     val selPart = state.parts.getOrNull(state.selectedPart)
 
+    var tab by remember { mutableStateOf("Cut") }
+    // preview par layer chuni ya nayi layer judi to Layers tab kholo
+    LaunchedEffect(state.selectedLayer) { if (state.selectedLayer >= 0) tab = "Layers" }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "✂ Edit · reel ${"%.1f".format(outLen)}s / 60s",
             color = if (outLen > ReelEditMath.MAX_REEL_SEC + 0.5f) Color(0xFFFF6B6B) else Color.White,
             style = MaterialTheme.typography.labelLarge
         )
+
+        // Tools ek-ek tab me (playhead aur timeline har tab me dikhte hain)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            listOf(
+                "Cut" to "✂ Cut", "Effects" to "✨ Effects", "Adjust" to "🎛 Color · Motion",
+                "Screen" to "🟩 Green screen", "Layers" to "🔤 Layers"
+            ).forEach { (key, label) ->
+                FilterChip(selected = tab == key, onClick = { tab = key }, label = { Text(label) })
+            }
+        }
 
         // Playhead
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -434,22 +453,24 @@ fun ReelEditorPanel(
             valueRange = 0f..dur
         )
 
-        // Trim
-        Text(
-            "Trim ${"%.1f".format(state.trimStart)}s – ${"%.1f".format(state.trimEnd)}s",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall
-        )
-        RangeSlider(
-            value = state.trimStart.coerceIn(0f, dur)..state.trimEnd.coerceIn(0f, dur),
-            onValueChange = { r ->
-                if (r.endInclusive - r.start >= 0.5f) {
-                    state.trimStart = r.start
-                    state.trimEnd = r.endInclusive
-                }
-            },
-            valueRange = 0f..dur
-        )
+        if (tab == "Cut") {
+            // Trim
+            Text(
+                "Trim ${"%.1f".format(state.trimStart)}s – ${"%.1f".format(state.trimEnd)}s",
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall
+            )
+            RangeSlider(
+                value = state.trimStart.coerceIn(0f, dur)..state.trimEnd.coerceIn(0f, dur),
+                onValueChange = { r ->
+                    if (r.endInclusive - r.start >= 0.5f) {
+                        state.trimStart = r.start
+                        state.trimEnd = r.endInclusive
+                    }
+                },
+                valueRange = 0f..dur
+            )
+        }
 
         // Parts timeline
         Row(
@@ -492,539 +513,264 @@ fun ReelEditorPanel(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { state.split()?.let(toast) }) { Text("✂ Split") }
-            OutlinedButton(onClick = { state.toggleDelete()?.let(toast) }) {
-                Text(if (selPart?.deleted == true) "↩ Restore" else "🗑 Delete part")
+        if (tab == "Cut") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { state.split()?.let(toast) }) { Text("✂ Split") }
+                OutlinedButton(onClick = { state.toggleDelete()?.let(toast) }) {
+                    Text(if (selPart?.deleted == true) "↩ Restore" else "🗑 Delete part")
+                }
             }
-        }
 
-        Text(
-            "Part ${state.selectedPart + 1} speed",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            ReelEditMath.SPEEDS.forEach { r ->
-                FilterChip(
-                    selected = selPart?.rate == r,
-                    onClick = { state.setRate(r) },
-                    label = { Text("${r}x") }
-                )
-            }
-        }
-
-        // Freeze, reverse, transition
-        Text("Freeze · Reverse · Transition", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            listOf(1f, 2f, 3f).forEach { d ->
-                FilterChip(
-                    selected = state.freezeDur == d,
-                    onClick = { state.freezeDur = d },
-                    label = { Text("${d.toInt()}s") }
-                )
-            }
-            OutlinedButton(onClick = { state.addFreeze()?.let(toast) }) { Text("❄ Freeze here") }
-        }
-        if (state.freezes.isNotEmpty()) {
+            Text(
+                "Part ${state.selectedPart + 1} speed",
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
-                state.freezes.forEachIndexed { i, f ->
+                ReelEditMath.SPEEDS.forEach { r ->
                     FilterChip(
-                        selected = true,
-                        onClick = { state.freezes.removeAt(i) },
-                        label = { Text("❄ ${"%.1f".format(f.t)}s · ${f.d.toInt()}s ✕") }
+                        selected = selPart?.rate == r,
+                        onClick = { state.setRate(r) },
+                        label = { Text("${r}x") }
                     )
                 }
             }
+
+            // Freeze, reverse, transition
+            Text("Freeze · Reverse", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                listOf(1f, 2f, 3f).forEach { d ->
+                    FilterChip(
+                        selected = state.freezeDur == d,
+                        onClick = { state.freezeDur = d },
+                        label = { Text("${d.toInt()}s") }
+                    )
+                }
+                OutlinedButton(onClick = { state.addFreeze()?.let(toast) }) { Text("❄ Freeze here") }
+            }
+            if (state.freezes.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    state.freezes.forEachIndexed { i, f ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { state.freezes.removeAt(i) },
+                            label = { Text("❄ ${"%.1f".format(f.t)}s · ${f.d.toInt()}s ✕") }
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("⏪ Reverse (poora reel)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.width(8.dp))
+                Switch(checked = state.reverse, onCheckedChange = { state.reverse = it })
+            }
+            if (state.reverse) {
+                Text(
+                    "Reverse me export 2 baar chalta hai, thoda zyada time lagega.",
+                    color = Color.LightGray,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("⏪ Reverse (poora reel)", color = Color.White, style = MaterialTheme.typography.labelLarge)
-            Box(Modifier.width(8.dp))
-            Switch(checked = state.reverse, onCheckedChange = { state.reverse = it })
-        }
-        if (state.reverse) {
+
+        if (tab == "Effects") {
+            Text("Transition (reel ke shuru aur end me)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                TransitionMath.NAMES.forEach { n ->
+                    FilterChip(
+                        selected = state.transition == n,
+                        onClick = { state.transition = n },
+                        label = { Text(n) }
+                    )
+                }
+            }
+
+            // Templates
+            Text("Templates (ek tap me filter + transition + adjust)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                EditTemplates.ALL.forEach { t ->
+                    FilterChip(
+                        selected = state.templateName == t.label,
+                        onClick = { onTemplate(t) },
+                        label = { Text(t.label) }
+                    )
+                }
+            }
+            // D3c: Effects timeline
+            Text("Effects timeline (kisi time-span par filter / effect / transition)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                listOf(
+                    TimelineFx.KIND_FILTER to "🎨 Filter",
+                    TimelineFx.KIND_EFFECT to "✨ Effect",
+                    TimelineFx.KIND_TRANS to "🔀 Transition"
+                ).forEach { (k, label) ->
+                    FilterChip(selected = state.evKind == k, onClick = { state.chooseEvKind(k) }, label = { Text(label) })
+                }
+            }
+            val selEv = state.events.getOrNull(state.selEvent)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                TimelineFx.namesFor(state.evKind).forEach { n ->
+                    FilterChip(
+                        selected = (if (selEv != null && selEv.kind == state.evKind) selEv.name else state.evName) == n,
+                        onClick = {
+                            state.evName = n
+                            // koi span chuna ho aur usi kind ka ho to uska naam badal do (web jaisa)
+                            val si = state.selEvent
+                            val cur = state.events.getOrNull(si)
+                            if (cur != null && cur.kind == state.evKind) state.events[si] = cur.copy(name = n)
+                        },
+                        label = { Text(n) }
+                    )
+                }
+            }
+            if (state.evKind != TimelineFx.KIND_TRANS) {
+                LabeledSlider("Length", state.evDur, 0.3f..5f) { v -> state.evDur = v }
+            } else {
+                Text("Transition 0.8s ka hota hai.", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                OutlinedButton(onClick = { state.addEvent()?.let(toast) }) { Text("+ Playhead par") }
+                OutlinedButton(onClick = { state.addEventAtEverySplit()?.let(toast) }) { Text("+ Har split par") }
+            }
+            if (state.events.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    state.events.forEachIndexed { i, e ->
+                        FilterChip(
+                            selected = i == state.selEvent,
+                            onClick = {
+                                state.selEvent = if (i == state.selEvent) -1 else i
+                                if (state.selEvent >= 0) {
+                                    state.evKind = e.kind
+                                    state.evName = e.name
+                                    ReelEditMath.toSourceTime(state.segments(), e.at)?.let { src ->
+                                        state.playhead = src
+                                        onSeek(src)
+                                    }
+                                }
+                            },
+                            label = { Text("${TimelineFx.kindIcon(e.kind)} ${e.name} ${"%.1f".format(e.at)}s") }
+                        )
+                    }
+                }
+                if (selEv != null) {
+                    val hi = maxOf(outLen, 0.5f)
+                    LabeledSlider("Start", selEv.at, 0f..hi) { v ->
+                        state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(at = v) }
+                    }
+                    LabeledSlider("Length", selEv.dur, 0.2f..maxOf(5f, hi)) { v ->
+                        state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(dur = v) }
+                    }
+                    TextButton(onClick = {
+                        state.events.removeAt(state.selEvent)
+                        state.selEvent = -1
+                    }) { Text("🗑 Ye span hatao") }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    OutlinedButton(onClick = { state.shiftEvents(-0.5f) }) { Text("◀ -0.5s") }
+                    OutlinedButton(onClick = { state.shiftEvents(0.5f) }) { Text("+0.5s ▶") }
+                    OutlinedButton(onClick = { state.events.clear(); state.selEvent = -1 }) { Text("✕ Sab hatao") }
+                }
+            }
             Text(
-                "Reverse me export 2 baar chalta hai, thoda zyada time lagega.",
+                "Effects timeline ka asar sirf export ke baad dikhega (preview me nahi).",
                 color = Color.LightGray,
                 style = MaterialTheme.typography.labelSmall
             )
         }
-        Text("Transition (reel ke shuru aur end me)", color = Color.White, style = MaterialTheme.typography.labelSmall)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            TransitionMath.NAMES.forEach { n ->
-                FilterChip(
-                    selected = state.transition == n,
-                    onClick = { state.transition = n },
-                    label = { Text(n) }
-                )
-            }
-        }
 
-        // Templates
-        Text("Templates (ek tap me filter + transition + adjust)", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            EditTemplates.ALL.forEach { t ->
-                FilterChip(
-                    selected = state.templateName == t.label,
-                    onClick = { onTemplate(t) },
-                    label = { Text(t.label) }
+        if (tab == "Adjust") {
+            // Adjust
+            Text("Adjust", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            val ad = state.adjust
+            LabeledSlider("Bright", ad.b, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(b = v) }
+            LabeledSlider("Contrast", ad.c, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(c = v) }
+            LabeledSlider("Saturate", ad.s, 0f..2.5f) { v -> state.adjust = state.adjust.copy(s = v) }
+            LabeledSlider("Hue", ad.h, -180f..180f) { v -> state.adjust = state.adjust.copy(h = v) }
+            LabeledSlider("Blur", ad.bl, 0f..8f) { v -> state.adjust = state.adjust.copy(bl = v) }
+            val vk = state.vkf.getOrNull(state.vSel())
+            if (vk != null) {
+                Text(
+                    "Zoom / Pan / Rotate / Opacity ab keyframe ◆ ${"%.1f".format(vk.t)}s ko badal rahe hain.",
+                    color = FiltromAmber,
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
-        }
-        // D3c: Effects timeline
-        Text("Effects timeline (kisi time-span par filter / effect / transition)", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            listOf(
-                TimelineFx.KIND_FILTER to "🎨 Filter",
-                TimelineFx.KIND_EFFECT to "✨ Effect",
-                TimelineFx.KIND_TRANS to "🔀 Transition"
-            ).forEach { (k, label) ->
-                FilterChip(selected = state.evKind == k, onClick = { state.chooseEvKind(k) }, label = { Text(label) })
+            LabeledSlider("Zoom", vk?.z ?: ad.z, 1f..3f) { v -> state.setGeo(z = v) }
+            LabeledSlider("Pan X", vk?.px ?: ad.px, -1f..1f) { v -> state.setGeo(px = v) }
+            LabeledSlider("Pan Y", vk?.py ?: ad.py, -1f..1f) { v -> state.setGeo(py = v) }
+            LabeledSlider("Rotate", vk?.rot ?: ad.rot, -180f..180f) { v -> state.setGeo(rot = v) }
+            LabeledSlider("Opacity", vk?.op ?: ad.op, 0f..1f) { v -> state.setGeo(op = v) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mirror (flip)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Box(Modifier.width(8.dp))
+                Switch(checked = ad.mir, onCheckedChange = { v -> state.adjust = state.adjust.copy(mir = v) })
+                Box(Modifier.width(12.dp))
+                TextButton(onClick = { state.adjust = EditAdjust() }) { Text("Reset adjust") }
             }
-        }
-        val selEv = state.events.getOrNull(state.selEvent)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            TimelineFx.namesFor(state.evKind).forEach { n ->
-                FilterChip(
-                    selected = (if (selEv != null && selEv.kind == state.evKind) selEv.name else state.evName) == n,
-                    onClick = {
-                        state.evName = n
-                        // koi span chuna ho aur usi kind ka ho to uska naam badal do (web jaisa)
-                        val si = state.selEvent
-                        val cur = state.events.getOrNull(si)
-                        if (cur != null && cur.kind == state.evKind) state.events[si] = cur.copy(name = n)
-                    },
-                    label = { Text(n) }
-                )
-            }
-        }
-        if (state.evKind != TimelineFx.KIND_TRANS) {
-            LabeledSlider("Length", state.evDur, 0.3f..5f) { v -> state.evDur = v }
-        } else {
-            Text("Transition 0.8s ka hota hai.", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            OutlinedButton(onClick = { state.addEvent()?.let(toast) }) { Text("+ Playhead par") }
-            OutlinedButton(onClick = { state.addEventAtEverySplit()?.let(toast) }) { Text("+ Har split par") }
-        }
-        if (state.events.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                state.events.forEachIndexed { i, e ->
-                    FilterChip(
-                        selected = i == state.selEvent,
-                        onClick = {
-                            state.selEvent = if (i == state.selEvent) -1 else i
-                            if (state.selEvent >= 0) {
-                                state.evKind = e.kind
-                                state.evName = e.name
-                                ReelEditMath.toSourceTime(state.segments(), e.at)?.let { src ->
-                                    state.playhead = src
-                                    onSeek(src)
-                                }
-                            }
-                        },
-                        label = { Text("${TimelineFx.kindIcon(e.kind)} ${e.name} ${"%.1f".format(e.at)}s") }
-                    )
-                }
-            }
-            if (selEv != null) {
-                val hi = maxOf(outLen, 0.5f)
-                LabeledSlider("Start", selEv.at, 0f..hi) { v ->
-                    state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(at = v) }
-                }
-                LabeledSlider("Length", selEv.dur, 0.2f..maxOf(5f, hi)) { v ->
-                    state.events.getOrNull(state.selEvent)?.let { state.events[state.selEvent] = it.copy(dur = v) }
-                }
-                TextButton(onClick = {
-                    state.events.removeAt(state.selEvent)
-                    state.selEvent = -1
-                }) { Text("🗑 Ye span hatao") }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                OutlinedButton(onClick = { state.shiftEvents(-0.5f) }) { Text("◀ -0.5s") }
-                OutlinedButton(onClick = { state.shiftEvents(0.5f) }) { Text("+0.5s ▶") }
-                OutlinedButton(onClick = { state.events.clear(); state.selEvent = -1 }) { Text("✕ Sab hatao") }
-            }
-        }
-        Text(
-            "Effects timeline ka asar sirf export ke baad dikhega (preview me nahi).",
-            color = Color.LightGray,
-            style = MaterialTheme.typography.labelSmall
-        )
-
-        // Adjust
-        Text("Adjust", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        val ad = state.adjust
-        LabeledSlider("Bright", ad.b, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(b = v) }
-        LabeledSlider("Contrast", ad.c, 0.4f..1.8f) { v -> state.adjust = state.adjust.copy(c = v) }
-        LabeledSlider("Saturate", ad.s, 0f..2.5f) { v -> state.adjust = state.adjust.copy(s = v) }
-        LabeledSlider("Hue", ad.h, -180f..180f) { v -> state.adjust = state.adjust.copy(h = v) }
-        LabeledSlider("Blur", ad.bl, 0f..8f) { v -> state.adjust = state.adjust.copy(bl = v) }
-        val vk = state.vkf.getOrNull(state.vSel())
-        if (vk != null) {
             Text(
-                "Zoom / Pan / Rotate / Opacity ab keyframe ◆ ${"%.1f".format(vk.t)}s ko badal rahe hain.",
-                color = FiltromAmber,
+                "Adjust ka asar sirf export ke baad dikhega (preview me nahi).",
+                color = Color.LightGray,
                 style = MaterialTheme.typography.labelSmall
             )
-        }
-        LabeledSlider("Zoom", vk?.z ?: ad.z, 1f..3f) { v -> state.setGeo(z = v) }
-        LabeledSlider("Pan X", vk?.px ?: ad.px, -1f..1f) { v -> state.setGeo(px = v) }
-        LabeledSlider("Pan Y", vk?.py ?: ad.py, -1f..1f) { v -> state.setGeo(py = v) }
-        LabeledSlider("Rotate", vk?.rot ?: ad.rot, -180f..180f) { v -> state.setGeo(rot = v) }
-        LabeledSlider("Opacity", vk?.op ?: ad.op, 0f..1f) { v -> state.setGeo(op = v) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Mirror (flip)", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Box(Modifier.width(8.dp))
-            Switch(checked = ad.mir, onCheckedChange = { v -> state.adjust = state.adjust.copy(mir = v) })
-            Box(Modifier.width(12.dp))
-            TextButton(onClick = { state.adjust = EditAdjust() }) { Text("Reset adjust") }
-        }
-        Text(
-            "Adjust ka asar sirf export ke baad dikhega (preview me nahi).",
-            color = Color.LightGray,
-            style = MaterialTheme.typography.labelSmall
-        )
 
-        // Video keyframes
-        Text("Video keyframes (zoom / pan / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            OutlinedButton(onClick = { state.addVKey()?.let(toast) }) { Text("◆ Add at playhead") }
+            // Video keyframes
+            Text("Video keyframes (zoom / pan / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                OutlinedButton(onClick = { state.addVKey()?.let(toast) }) { Text("◆ Add at playhead") }
+                if (state.vkf.isNotEmpty()) {
+                    OutlinedButton(onClick = { state.vkf.clear() }) { Text("✕ Clear") }
+                }
+                FilterChip(
+                    selected = state.moveVideo,
+                    onClick = { state.moveVideo = !state.moveVideo; if (state.moveVideo) state.selectedLayer = -1 },
+                    label = { Text("🖐 Video drag/pinch") }
+                )
+            }
             if (state.vkf.isNotEmpty()) {
-                OutlinedButton(onClick = { state.vkf.clear() }) { Text("✕ Clear") }
-            }
-            FilterChip(
-                selected = state.moveVideo,
-                onClick = { state.moveVideo = !state.moveVideo; if (state.moveVideo) state.selectedLayer = -1 },
-                label = { Text("🖐 Video drag/pinch") }
-            )
-        }
-        if (state.vkf.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                state.vkf.forEachIndexed { i, k ->
-                    FilterChip(
-                        selected = i == state.vSel(),
-                        onClick = {
-                            state.selVKey = i
-                            ReelEditMath.toSourceTime(state.segments(), k.t)?.let { src ->
-                                state.playhead = src
-                                onSeek(src)
-                            }
-                        },
-                        label = { Text("◆ ${"%.1f".format(k.t)}s") }
-                    )
-                }
-            }
-            val si = state.vSel()
-            val sk = state.vkf.getOrNull(si)
-            if (sk != null) {
-                Text("Is key ke baad ka easing", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
-                    Ease.NAMES.forEach { e ->
+                    state.vkf.forEachIndexed { i, k ->
                         FilterChip(
-                            selected = sk.ease == e,
-                            onClick = { state.updateVKey(si) { it.copy(ease = e) } },
-                            label = { Text(e) }
-                        )
-                    }
-                }
-                TextButton(onClick = { state.vkf.removeAt(si) }) { Text("🗑 Ye keyframe hatao") }
-            }
-        }
-        Text(
-            "Preview me video ka zoom/pan sirf amber guide-frame se dikhta hai; asli asar export me aata hai.",
-            color = Color.LightGray,
-            style = MaterialTheme.typography.labelSmall
-        )
-
-        // Video green screen
-        Text("Video green screen", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        val ck = state.chroma
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Remove screen", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Box(Modifier.width(8.dp))
-            Switch(checked = ck.enabled, onCheckedChange = { v -> state.chroma = ck.copy(enabled = v) })
-        }
-        if (ck.enabled) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                FilterChip(selected = !ck.blue, onClick = { state.chroma = ck.copy(blue = false) }, label = { Text("Green") })
-                FilterChip(selected = ck.blue, onClick = { state.chroma = ck.copy(blue = true) }, label = { Text("Blue") })
-            }
-            LabeledSlider("Strength", ck.similarity, 0.05f..0.5f) { v -> state.chroma = state.chroma.copy(similarity = v) }
-            LabeledSlider("Soft edge", ck.smooth, 0.01f..0.3f) { v -> state.chroma = state.chroma.copy(smooth = v) }
-            Text("Hata hua hissa is rang se bharega", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TEXT_COLORS.forEach { c ->
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color(c))
-                            .border(
-                                width = if (ck.bg == c) 3.dp else 1.dp,
-                                color = if (ck.bg == c) FiltromAmber else Color.Gray,
-                                shape = CircleShape
-                            )
-                            .clickable { state.chroma = state.chroma.copy(bg = c) }
-                    )
-                }
-            }
-        }
-
-        // Layers
-        Text("Layers (text / watermark)", color = Color.White, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { state.addTextLayer() }) { Text("+ Text") }
-            OutlinedButton(onClick = onAddWatermark) { Text("+ Watermark") }
-        }
-        if (state.layers.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                state.layers.forEachIndexed { i, l ->
-                    FilterChip(
-                        selected = i == state.selectedLayer,
-                        onClick = {
-                            state.selectedLayer = if (i == state.selectedLayer) -1 else i
-                            if (state.selectedLayer >= 0) state.moveVideo = false
-                        },
-                        label = {
-                            Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "🖼 Logo ${i + 1}")
-                        }
-                    )
-                }
-            }
-        }
-
-        val li = state.selectedLayer
-        val layer = state.layers.getOrNull(li)
-        if (layer != null) {
-            if (layer.kind == LayerKind.TEXT) {
-                OutlinedTextField(
-                    value = layer.text,
-                    onValueChange = { v -> state.updateLayer(li) { it.copy(text = v.take(60)) } },
-                    label = { Text("Text") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    LayerRenderer.FONT_KEYS.forEach { f ->
-                        FilterChip(
-                            selected = layer.fontKey == f,
-                            onClick = { state.updateLayer(li) { it.copy(fontKey = f) } },
-                            label = { Text(f) }
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TEXT_COLORS.forEach { c ->
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(c))
-                                .border(
-                                    width = if (layer.color == c) 3.dp else 1.dp,
-                                    color = if (layer.color == c) FiltromAmber else Color.Gray,
-                                    shape = CircleShape
-                                )
-                                .clickable { state.updateLayer(li) { it.copy(color = c) } }
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Outline", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Box(Modifier.width(8.dp))
-                    Switch(
-                        checked = layer.stroke,
-                        onCheckedChange = { v -> state.updateLayer(li) { it.copy(stroke = v) } }
-                    )
-                }
-            }
-
-            if (layer.kind == LayerKind.IMAGE) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Remove green screen${if (layer.keyAuto) " (detected)" else ""}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    Box(Modifier.width(8.dp))
-                    Switch(
-                        checked = layer.keyOn,
-                        onCheckedChange = { v ->
-                            state.updateLayer(li) { l ->
-                                val k = l.keyed ?: l.bitmap?.let { b -> runCatching { GreenKey.process(b).keyed }.getOrNull() }
-                                l.copy(keyOn = v, keyed = k)
-                            }
-                        }
-                    )
-                }
-            }
-
-            val hi = maxOf(outLen, 0.5f)
-            Text(
-                "Dikhega ${"%.1f".format(layer.start)}s – ${"%.1f".format(layer.end)}s (reel time)",
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall
-            )
-            RangeSlider(
-                value = layer.start.coerceIn(0f, hi)..layer.end.coerceIn(0f, hi),
-                onValueChange = { r -> state.updateLayer(li) { it.copy(start = r.start, end = r.endInclusive) } },
-                valueRange = 0f..hi
-            )
-            // ---- D3b: animation, blend, mask, filter, keyframes ----
-            Text("✨ Animation · In", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                LayerAnim.AIN.forEach { n ->
-                    FilterChip(
-                        selected = layer.animIn == n,
-                        onClick = { state.updateLayer(li) { it.copy(animIn = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            Text("Out", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                LayerAnim.AIN.forEach { n ->
-                    FilterChip(
-                        selected = layer.animOut == n,
-                        onClick = { state.updateLayer(li) { it.copy(animOut = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            LabeledSlider("In/Out len", layer.animDur, 0.2f..1.5f) { v -> state.updateLayer(li) { it.copy(animDur = v) } }
-            Text("Loop", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                LayerAnim.LOOPS.forEach { n ->
-                    FilterChip(
-                        selected = layer.loop == n,
-                        onClick = { state.updateLayer(li) { it.copy(loop = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            Text("Blend (sirf export me dikhta hai)", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                LayerAnim.BLEND.forEach { n ->
-                    FilterChip(
-                        selected = layer.blend == n,
-                        onClick = { state.updateLayer(li) { it.copy(blend = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            Text("Mask", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                LayerAnim.MASKS.forEach { n ->
-                    FilterChip(
-                        selected = layer.mask == n,
-                        onClick = { state.updateLayer(li) { it.copy(mask = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            Text("Layer filter", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                CssFilter.NAMES.forEach { n ->
-                    FilterChip(
-                        selected = layer.filter == n,
-                        onClick = { state.updateLayer(li) { it.copy(filter = n) } },
-                        label = { Text(n) }
-                    )
-                }
-            }
-            Text("Layer keyframes (position / size / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                OutlinedButton(onClick = { state.addLKey(li)?.let(toast) }) { Text("◆ Add at playhead") }
-                if (layer.kf.isNotEmpty()) {
-                    OutlinedButton(onClick = { state.updateLayer(li) { it.copy(kf = emptyList()) } }) { Text("✕ Clear") }
-                }
-            }
-            if (layer.kf.isNotEmpty()) {
-                val lsi = state.lSel(layer)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    layer.kf.forEachIndexed { i, k ->
-                        FilterChip(
-                            selected = i == lsi,
+                            selected = i == state.vSel(),
                             onClick = {
-                                state.selLKey = i
+                                state.selVKey = i
                                 ReelEditMath.toSourceTime(state.segments(), k.t)?.let { src ->
                                     state.playhead = src
                                     onSeek(src)
@@ -1034,45 +780,333 @@ fun ReelEditorPanel(
                         )
                     }
                 }
-                val lk = layer.kf.getOrNull(lsi)
-                if (lk != null) {
-                    Text(
-                        "X/Y/Size/Rotate/Opacity sliders aur preview drag ab key ◆ ${"%.1f".format(lk.t)}s ko badal rahe hain.",
-                        color = FiltromAmber,
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                val si = state.vSel()
+                val sk = state.vkf.getOrNull(si)
+                if (sk != null) {
+                    Text("Is key ke baad ka easing", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
                         Ease.NAMES.forEach { e ->
                             FilterChip(
-                                selected = lk.ease == e,
-                                onClick = {
-                                    state.updateLayer(li) { l ->
-                                        l.copy(kf = l.kf.toMutableList().also { it[lsi] = lk.copy(ease = e) })
-                                    }
-                                },
+                                selected = sk.ease == e,
+                                onClick = { state.updateVKey(si) { it.copy(ease = e) } },
                                 label = { Text(e) }
                             )
                         }
                     }
-                    TextButton(onClick = {
-                        state.updateLayer(li) { l -> l.copy(kf = l.kf.toMutableList().also { it.removeAt(lsi) }) }
-                    }) { Text("🗑 Ye keyframe hatao") }
+                    TextButton(onClick = { state.vkf.removeAt(si) }) { Text("🗑 Ye keyframe hatao") }
                 }
             }
-            val lg = layer.kf.getOrNull(state.lSel(layer))
-            LabeledSlider("X", lg?.x ?: layer.x, 0f..1f) { v -> state.setLayerGeo(li, x = v) }
-            LabeledSlider("Y", lg?.y ?: layer.y, 0f..1f) { v -> state.setLayerGeo(li, y = v) }
-            LabeledSlider("Size", lg?.s ?: layer.size, 0.1f..1f) { v -> state.setLayerGeo(li, s = v) }
-            LabeledSlider("Rotate", lg?.r ?: layer.rot, -180f..180f) { v -> state.setLayerGeo(li, r = v) }
-            LabeledSlider("Opacity", lg?.op ?: layer.opacity, 0.1f..1f) { v -> state.setLayerGeo(li, op = v) }
-            TextButton(onClick = {
-                state.layers.removeAt(li)
-                state.selectedLayer = -1
-            }) { Text("🗑 Layer hatao") }
+            Text(
+                "Preview me video ka zoom/pan sirf amber guide-frame se dikhta hai; asli asar export me aata hai.",
+                color = Color.LightGray,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
+
+        if (tab == "Screen") {
+            // Video green screen
+            Text("Video green screen", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            val ck = state.chroma
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Remove screen", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Box(Modifier.width(8.dp))
+                Switch(checked = ck.enabled, onCheckedChange = { v -> state.chroma = ck.copy(enabled = v) })
+            }
+            if (ck.enabled) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    FilterChip(selected = !ck.blue, onClick = { state.chroma = ck.copy(blue = false) }, label = { Text("Green") })
+                    FilterChip(selected = ck.blue, onClick = { state.chroma = ck.copy(blue = true) }, label = { Text("Blue") })
+                }
+                LabeledSlider("Strength", ck.similarity, 0.05f..0.5f) { v -> state.chroma = state.chroma.copy(similarity = v) }
+                LabeledSlider("Soft edge", ck.smooth, 0.01f..0.3f) { v -> state.chroma = state.chroma.copy(smooth = v) }
+                Text("Hata hua hissa is rang se bharega", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TEXT_COLORS.forEach { c ->
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(c))
+                                .border(
+                                    width = if (ck.bg == c) 3.dp else 1.dp,
+                                    color = if (ck.bg == c) FiltromAmber else Color.Gray,
+                                    shape = CircleShape
+                                )
+                                .clickable { state.chroma = state.chroma.copy(bg = c) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (tab == "Layers") {
+            // Layers
+            Text("Layers (text / watermark)", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { state.addTextLayer() }) { Text("+ Text") }
+                OutlinedButton(onClick = onAddWatermark) { Text("+ Watermark") }
+            }
+            if (state.layers.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    state.layers.forEachIndexed { i, l ->
+                        FilterChip(
+                            selected = i == state.selectedLayer,
+                            onClick = {
+                                state.selectedLayer = if (i == state.selectedLayer) -1 else i
+                                if (state.selectedLayer >= 0) state.moveVideo = false
+                            },
+                            label = {
+                                Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "🖼 Logo ${i + 1}")
+                            }
+                        )
+                    }
+                }
+            }
+
+            val li = state.selectedLayer
+            val layer = state.layers.getOrNull(li)
+            if (layer != null) {
+                if (layer.kind == LayerKind.TEXT) {
+                    OutlinedTextField(
+                        value = layer.text,
+                        onValueChange = { v -> state.updateLayer(li) { it.copy(text = v.take(60)) } },
+                        label = { Text("Text") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        LayerRenderer.FONT_KEYS.forEach { f ->
+                            FilterChip(
+                                selected = layer.fontKey == f,
+                                onClick = { state.updateLayer(li) { it.copy(fontKey = f) } },
+                                label = { Text(f) }
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TEXT_COLORS.forEach { c ->
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(c))
+                                    .border(
+                                        width = if (layer.color == c) 3.dp else 1.dp,
+                                        color = if (layer.color == c) FiltromAmber else Color.Gray,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { state.updateLayer(li) { it.copy(color = c) } }
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Outline", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Box(Modifier.width(8.dp))
+                        Switch(
+                            checked = layer.stroke,
+                            onCheckedChange = { v -> state.updateLayer(li) { it.copy(stroke = v) } }
+                        )
+                    }
+                }
+
+                if (layer.kind == LayerKind.IMAGE) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Remove green screen${if (layer.keyAuto) " (detected)" else ""}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Box(Modifier.width(8.dp))
+                        Switch(
+                            checked = layer.keyOn,
+                            onCheckedChange = { v ->
+                                state.updateLayer(li) { l ->
+                                    val k = l.keyed ?: l.bitmap?.let { b -> runCatching { GreenKey.process(b).keyed }.getOrNull() }
+                                    l.copy(keyOn = v, keyed = k)
+                                }
+                            }
+                        )
+                    }
+                }
+
+                val hi = maxOf(outLen, 0.5f)
+                Text(
+                    "Dikhega ${"%.1f".format(layer.start)}s – ${"%.1f".format(layer.end)}s (reel time)",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                RangeSlider(
+                    value = layer.start.coerceIn(0f, hi)..layer.end.coerceIn(0f, hi),
+                    onValueChange = { r -> state.updateLayer(li) { it.copy(start = r.start, end = r.endInclusive) } },
+                    valueRange = 0f..hi
+                )
+                // ---- D3b: animation, blend, mask, filter, keyframes ----
+                Text("✨ Animation · In", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerAnim.AIN.forEach { n ->
+                        FilterChip(
+                            selected = layer.animIn == n,
+                            onClick = { state.updateLayer(li) { it.copy(animIn = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                Text("Out", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerAnim.AIN.forEach { n ->
+                        FilterChip(
+                            selected = layer.animOut == n,
+                            onClick = { state.updateLayer(li) { it.copy(animOut = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                LabeledSlider("In/Out len", layer.animDur, 0.2f..1.5f) { v -> state.updateLayer(li) { it.copy(animDur = v) } }
+                Text("Loop", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerAnim.LOOPS.forEach { n ->
+                        FilterChip(
+                            selected = layer.loop == n,
+                            onClick = { state.updateLayer(li) { it.copy(loop = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                Text("Blend (sirf export me dikhta hai)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerAnim.BLEND.forEach { n ->
+                        FilterChip(
+                            selected = layer.blend == n,
+                            onClick = { state.updateLayer(li) { it.copy(blend = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                Text("Mask", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    LayerAnim.MASKS.forEach { n ->
+                        FilterChip(
+                            selected = layer.mask == n,
+                            onClick = { state.updateLayer(li) { it.copy(mask = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                Text("Layer filter", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    CssFilter.NAMES.forEach { n ->
+                        FilterChip(
+                            selected = layer.filter == n,
+                            onClick = { state.updateLayer(li) { it.copy(filter = n) } },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                Text("Layer keyframes (position / size / rotate / opacity)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    OutlinedButton(onClick = { state.addLKey(li)?.let(toast) }) { Text("◆ Add at playhead") }
+                    if (layer.kf.isNotEmpty()) {
+                        OutlinedButton(onClick = { state.updateLayer(li) { it.copy(kf = emptyList()) } }) { Text("✕ Clear") }
+                    }
+                }
+                if (layer.kf.isNotEmpty()) {
+                    val lsi = state.lSel(layer)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        layer.kf.forEachIndexed { i, k ->
+                            FilterChip(
+                                selected = i == lsi,
+                                onClick = {
+                                    state.selLKey = i
+                                    ReelEditMath.toSourceTime(state.segments(), k.t)?.let { src ->
+                                        state.playhead = src
+                                        onSeek(src)
+                                    }
+                                },
+                                label = { Text("◆ ${"%.1f".format(k.t)}s") }
+                            )
+                        }
+                    }
+                    val lk = layer.kf.getOrNull(lsi)
+                    if (lk != null) {
+                        Text(
+                            "X/Y/Size/Rotate/Opacity sliders aur preview drag ab key ◆ ${"%.1f".format(lk.t)}s ko badal rahe hain.",
+                            color = FiltromAmber,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            Ease.NAMES.forEach { e ->
+                                FilterChip(
+                                    selected = lk.ease == e,
+                                    onClick = {
+                                        state.updateLayer(li) { l ->
+                                            l.copy(kf = l.kf.toMutableList().also { it[lsi] = lk.copy(ease = e) })
+                                        }
+                                    },
+                                    label = { Text(e) }
+                                )
+                            }
+                        }
+                        TextButton(onClick = {
+                            state.updateLayer(li) { l -> l.copy(kf = l.kf.toMutableList().also { it.removeAt(lsi) }) }
+                        }) { Text("🗑 Ye keyframe hatao") }
+                    }
+                }
+                val lg = layer.kf.getOrNull(state.lSel(layer))
+                LabeledSlider("X", lg?.x ?: layer.x, 0f..1f) { v -> state.setLayerGeo(li, x = v) }
+                LabeledSlider("Y", lg?.y ?: layer.y, 0f..1f) { v -> state.setLayerGeo(li, y = v) }
+                LabeledSlider("Size", lg?.s ?: layer.size, 0.1f..1f) { v -> state.setLayerGeo(li, s = v) }
+                LabeledSlider("Rotate", lg?.r ?: layer.rot, -180f..180f) { v -> state.setLayerGeo(li, r = v) }
+                LabeledSlider("Opacity", lg?.op ?: layer.opacity, 0.1f..1f) { v -> state.setLayerGeo(li, op = v) }
+                TextButton(onClick = {
+                    state.layers.removeAt(li)
+                    state.selectedLayer = -1
+                }) { Text("🗑 Layer hatao") }
+            }
+        }
+
+
     }
 }
 

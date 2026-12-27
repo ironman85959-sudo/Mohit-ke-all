@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import com.example.data.upload.ReelUploader
+import com.example.data.video.ReelExporter
 
 class FiltromViewModel(
     val currentUserId: String,
@@ -804,50 +806,62 @@ class FiltromViewModel(
 
     // --- REELS ---
 
-    /** Background me chal rahe reel uploads, aur fail hua upload dobara chalane ka tareeka. */
-    var reelUploads by androidx.compose.runtime.mutableIntStateOf(0)
-        private set
-    var retryReelUpload by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+    /** Background me chal rahe reel uploads (studio/app band ho to bhi chalte hain). */
+    val reelUploadStatus: StateFlow<ReelUploader.Status> = ReelUploader.status(context)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ReelUploader.Status())
+
+    fun retryReelUpload(id: String) = ReelUploader.start(context, id)
+
+    fun discardReelUpload(id: String) = ReelUploader.discard(context, id)
 
     fun publishReel(
         videoUri: Uri,
-        thumbBitmap: Bitmap?,
+        edit: ReelExporter.Request?,
+        thumbSec: Float,
         caption: String,
+        description: String,
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        onDone: () -> Unit,
-        soundUrl: String? = null,
-        onQueued: () -> Unit = {}
+        soundUrl: String?,
+        draftId: String?,
+        onQueued: () -> Unit,
+        onError: () -> Unit
     ) {
-        val me = currentProfile() ?: return
-        if (caption.isNotBlank() && !checkSafety(caption)) return
-        reelUploads++
-        retryReelUpload = null
-        onQueued()
+        val me = currentProfile()
+        val text = "$caption $description"
+        if (me == null || (text.isNotBlank() && !checkSafety(text))) {
+            onError()
+            return
+        }
+        val users = (usersState.value as? UiState.Success)?.data.orEmpty()
+        val mentions = Regex("@([A-Za-z0-9._]{2,24})").findAll(text)
+            .mapNotNull { m -> users.firstOrNull { it.name.equals(m.groupValues[1], true) && it.id != currentUserId }?.id }
+            .distinct().take(5).toList()
+        val job = org.json.JSONObject()
+            .put("uid", currentUserId)
+            .put("name", me.name)
+            .put("color", me.color)
+            .put("photo", me.photoUrl ?: "")
+            .put("caption", caption)
+            .put("description", description)
+            .put("filterName", filterName ?: "")
+            .put("overlaySummary", overlaySummary ?: "")
+            .put("soundName", soundName ?: "")
+            .put("soundUrl", soundUrl ?: "")
+            .put("thumbSec", thumbSec.toDouble())
+            .put("draftId", draftId ?: "")
+            .put("mentions", org.json.JSONArray(mentions))
         viewModelScope.launch {
-            val failed: (String) -> Unit = { message ->
-                emitToast(message)
-                retryReelUpload = {
-                    publishReel(videoUri, thumbBitmap, caption, filterName, overlaySummary, soundName, onDone, soundUrl)
-                }
-            }
             try {
-                val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
-                    failed(err.message ?: "Video upload failed.")
-                    return@launch
-                }
-                val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
-                feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
-                    .onSuccess {
-                        notifyMentions(caption)
-                        emitToast("Reel published!")
-                        bumpTask("posted")
-                        onDone()
-                    }
-                    .onFailure { failed(it.message ?: "Reel publish failed.") }
-            } finally {
-                reelUploads--
+                ReelUploader.enqueue(context, job, videoUri, edit)
+                emitToast("Reel background me upload ho rahi hai.")
+                onQueued()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emitToast(e.message ?: "Upload shuru nahi hui.")
+                onError()
             }
         }
     }

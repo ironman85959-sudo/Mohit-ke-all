@@ -240,7 +240,8 @@ fun ReelsScreen(
                                 showStudio = true
                             },
                             onDelete = { vm.deleteReel(reel.id) },
-                            onEdit = { caption, description -> vm.editReel(reel.id, caption, description) }
+                            onEdit = { caption, description -> vm.editReel(reel.id, caption, description) },
+                            onReport = { reason -> vm.submitReport("reel", reel.id, reel.userId, reel.caption, reason) }
                         )
                     }
                 }
@@ -389,8 +390,27 @@ private fun ReelPlayerCard(
     onSave: () -> Unit,
     onUseSound: (String, String?) -> Unit,
     onDelete: () -> Unit,
-    onEdit: (String, String) -> Unit
+    onEdit: (String, String) -> Unit,
+    onReport: (String) -> Unit
 ) {
+    var reporting by remember(reel.id) { mutableStateOf(false) }
+    if (reporting) {
+        AlertDialog(
+            onDismissRequest = { reporting = false },
+            title = { Text("Report Reel") },
+            text = {
+                Column {
+                    listOf("Spam or misleading", "Harassment or hate", "Inappropriate content", "Stolen content").forEach { r ->
+                        TextButton(onClick = {
+                            onReport(r)
+                            reporting = false
+                        }) { Text(r) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { reporting = false }) { Text("Cancel") } }
+        )
+    }
     var editing by remember(reel.id) { mutableStateOf(false) }
     var showMore by remember(reel.id) { mutableStateOf(false) }
     if (editing) {
@@ -464,8 +484,6 @@ private fun ReelPlayerCard(
         val playingNow by androidx.compose.runtime.rememberUpdatedState(isPlaying)
         val mutedNow by androidx.compose.runtime.rememberUpdatedState(muted)
         val hasReelSound = !reel.soundUrl.isNullOrBlank()
-        val videoRef = remember { arrayOfNulls<VideoView>(1) }
-        val prepared = remember { booleanArrayOf(false) }
         var videoReady by remember(reel.id) { mutableStateOf(false) }
         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
         var appResumed by remember { mutableStateOf(true) }
@@ -477,48 +495,42 @@ private fun ReelPlayerCard(
             lifecycleOwner.lifecycle.addObserver(obs)
             onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
         }
+        val playerContext = LocalContext.current
         // Page chhodte hi decoder free karo, warna kuch reels ke baad sab black ho jate hain
-        DisposableEffect(reel.id) {
-            onDispose {
-                runCatching { videoRef[0]?.stopPlayback() }
-                videoRef[0] = null
-                prepared[0] = false
-            }
+        val player = remember(reel.id, reel.videoUrl) { com.example.util.ReelCache.player(playerContext) }
+        DisposableEffect(player) {
+            var retried = false
+            player.addListener(object : androidx.media3.common.Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    videoReady = true
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (retried) return
+                    retried = true
+                    com.example.util.ReelCache.remove(playerContext, reel.videoUrl)
+                    player.prepare()
+                }
+            })
+            player.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+            player.setMediaItem(androidx.media3.common.MediaItem.fromUri(reel.videoUrl))
+            player.prepare()
+            onDispose { player.release() }
+        }
+        LaunchedEffect(player, playingNow, appResumed, mutedNow, hasReelSound) {
+            player.volume = if (mutedNow || hasReelSound) 0f else 1f
+            player.playWhenReady = playingNow && appResumed
         }
 
         AndroidView(
             factory = { ctx ->
-                VideoView(ctx).apply {
-                    videoRef[0] = this
-                    setZOrderMediaOverlay(false)
-                    setOnPreparedListener { mp ->
-                        prepared[0] = true
-                        videoReady = true
-                        mp.isLooping = true
-                        val vol = if (mutedNow || hasReelSound) 0f else 1f
-                        mp.setVolume(vol, vol)
-                        // pehla frame dikhane ke liye (paused page pe black na rahe)
-                        if (playingNow) start() else seekTo(1)
-                    }
-                    setOnErrorListener { _, _, _ ->
-                        // ek baar dobara try karo
-                        prepared[0] = false
-                        com.example.util.ReelCache.remove(ctx, reel.videoUrl)
-                        runCatching { setVideoURI(Uri.parse(reel.videoUrl)) }
-                        true
-                    }
-                    val local = com.example.util.ReelCache.cached(ctx, reel.videoUrl)
-                    if (local != null) setVideoPath(local.absolutePath) else setVideoURI(Uri.parse(reel.videoUrl))
+                androidx.media3.ui.PlayerView(ctx).apply {
+                    useController = false
+                    isClickable = false
                 }
             },
-            update = { vv ->
-                if (!prepared[0]) return@AndroidView
-                if (playingNow && appResumed) {
-                    if (!vv.isPlaying) vv.start()
-                } else {
-                    if (vv.isPlaying) vv.pause()
-                }
-            },
+            update = { it.player = player },
+            onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize()
         )
 
@@ -675,6 +687,9 @@ private fun ReelPlayerCard(
                         tint = if (isSaved) FiltromAmber else Color.White
                     )
                 }
+                if (!isMine) {
+                    TextButton(onClick = { reporting = true }) { Text("🚩 Report", color = Color.White) }
+                }
                 if (isMine) {
                     TextButton(onClick = { editing = true }) { Text("✏️ Edit", color = Color.White) }
                     IconButton(onClick = onDelete) {
@@ -701,10 +716,11 @@ fun ReelStudioDialog(
     val soundLibrary by produceState(initialValue = emptyList<MediaUploadRepository.SoundItem>()) {
         value = vm.loadSounds()
     }
-    val busy by vm.busy.collectAsStateWithLifecycle()
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var caption by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var publishing by remember { mutableStateOf(false) }
     var filterName by remember { mutableStateOf("Normal") }
     var overlayText by remember { mutableStateOf("") }
     var soundName by remember { mutableStateOf(presetSound ?: "Original Audio") }
@@ -719,13 +735,9 @@ fun ReelStudioDialog(
 
     // D1: asli video edit (Media3)
     val editState = remember { ReelEditState() }
-    val exporter = remember { ReelExporter(context) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
     var playerRef by remember { mutableStateOf<MediaPlayer?>(null) }
-    var exporting by remember { mutableStateOf(false) }
-    var exportPct by remember { mutableStateOf(0) }
-    var exportJob by remember { mutableStateOf<Job?>(null) }
 
     // R1: multiple videos merge
     val merger = remember { ReelMerger(context) }
@@ -1129,7 +1141,7 @@ fun ReelStudioDialog(
                     onClick = {
                         multiVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                     },
-                    enabled = !merging && !exporting,
+                    enabled = !merging && !publishing,
                     modifier = Modifier.fillMaxWidth().testTag("studio_merge_videos_button")
                 ) {
                     Icon(Icons.Rounded.VideoLibrary, contentDescription = null)
@@ -1248,6 +1260,15 @@ fun ReelStudioDialog(
                     modifier = Modifier.fillMaxWidth().testTag("reel_caption_input")
                 )
 
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(2000) },
+                    label = { Text("Description") },
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 OutlinedButton(
                     onClick = {
                         val uri = videoUri
@@ -1270,7 +1291,7 @@ fun ReelStudioDialog(
                                         uri, draftId, caption, filterName, overlayText,
                                         soundName, soundUrl, speedLabel,
                                         if (editState.durationSec > 0f) editState.trimEnd else trimEndSec,
-                                        stateJson, layerBmps
+                                        stateJson, layerBmps, description
                                     )
                                 }
                             }
@@ -1311,6 +1332,7 @@ fun ReelStudioDialog(
                                         }
                                         videoUri = newUri
                                         caption = d.caption
+                                        description = d.description
                                         filterName = d.filterName
                                         overlayText = d.overlayText
                                         soundName = d.soundName
@@ -1330,17 +1352,6 @@ fun ReelStudioDialog(
                     }
                 }
 
-                if (exporting) {
-                    Text("Video edit ho rahi hai… $exportPct%", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    OutlinedButton(
-                        onClick = {
-                            exportJob?.cancel()
-                            exporting = false
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Cancel export") }
-                }
-
                 Button(
                     onClick = {
                         val uri = videoUri
@@ -1357,18 +1368,26 @@ fun ReelStudioDialog(
                             if (speedLabel != "1.0x") "Speed $speedLabel" else null
                         ).joinToString(" · ").takeIf { it.isNotBlank() }
 
-                        if (!needsExport) {
+                        fun queue(edit: ReelExporter.Request?, draft: String?) {
                             vm.publishReel(
                                 videoUri = uri,
-                                thumbBitmap = extractVideoThumb(context, uri, thumbSec),
+                                edit = edit,
+                                thumbSec = thumbSec,
                                 caption = caption,
+                                description = description,
                                 filterName = filterName,
                                 overlaySummary = summary,
                                 soundName = soundName,
-                                onDone = { draftId?.let { draftStore.delete(it) } },
                                 soundUrl = soundUrl,
-                                onQueued = onDismiss
+                                draftId = draft,
+                                onQueued = onDismiss,
+                                onError = { publishing = false }
                             )
+                        }
+
+                        if (!needsExport) {
+                            publishing = true
+                            queue(null, draftId)
                             return@Button
                         }
 
@@ -1385,9 +1404,23 @@ fun ReelStudioDialog(
                         val strokes = drawPaths.toList().map { st ->
                             st.map { o -> Pair(o.x / sz.width.coerceAtLeast(1), o.y / sz.height.coerceAtLeast(1)) }
                         }
-                        exporting = true
-                        exportPct = 0
-                        exportJob = studioScope.launch {
+                        publishing = true
+                        // edit beech me ruk jaye to kaam na jaye: pehle draft save
+                        val stateJson = ReelEditSerializer.toJson(
+                            editState, StudioExtras(soundOffset, keepAudio, thumbSec, strokes)
+                        )
+                        val layerBmps = ReelEditSerializer.layerBitmaps(editState)
+                        studioScope.launch {
+                            val saved = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    draftStore.save(
+                                        uri, draftId, caption, filterName, overlayText,
+                                        soundName, soundUrl, speedLabel, editState.trimEnd,
+                                        stateJson, layerBmps, description
+                                    )
+                                }.getOrNull()
+                            }
+                            saved?.let { draftId = it.id }
                             val drawing = if (strokes.isNotEmpty()) {
                                 withContext(Dispatchers.Default) {
                                     LayerRenderer.renderDrawing(
@@ -1395,7 +1428,7 @@ fun ReelStudioDialog(
                                     )
                                 }
                             } else null
-                            val res = exporter.export(
+                            queue(
                                 ReelExporter.Request(
                                     uri, segs, layersForExport, drawing, filterName,
                                     editState.transition, editState.reverse,
@@ -1404,35 +1437,17 @@ fun ReelStudioDialog(
                                     soundUrl = soundUrl,
                                     soundOffset = soundOffset,
                                     keepAudio = keepAudio
-                                )
-                            ) { exportPct = it }
-                            exporting = false
-                            res.onSuccess { file ->
-                                val fileUri = Uri.fromFile(file)
-                                vm.publishReel(
-                                    videoUri = fileUri,
-                                    thumbBitmap = extractVideoThumb(context, fileUri, thumbSec),
-                                    caption = caption,
-                                    filterName = filterName,
-                                    overlaySummary = summary,
-                                    soundName = soundName,
-                                    onDone = {
-                                        file.delete()
-                                        draftId?.let { draftStore.delete(it) }
-                                    },
-                                    soundUrl = soundUrl,
-                                    onQueued = onDismiss
-                                )
-                            }.onFailure { vm.emitToast("Export fail: ${it.message ?: "unknown error"}") }
+                                ),
+                                saved?.id ?: draftId
+                            )
                         }
                     },
-                    enabled = !busy && !exporting,
+                    enabled = !publishing,
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("publish_reel_button")
                 ) {
                     Text(
                         when {
-                            exporting -> "Editing video…"
-                            busy -> "Uploading Reel…"
+                            publishing -> "Shuru ho rahi hai…"
                             else -> "Publish Reel"
                         }
                     )

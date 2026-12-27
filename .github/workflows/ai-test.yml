@@ -1,0 +1,18 @@
+name: AI Test
+on:
+  push:
+    branches: [neolab-site]
+    paths: ['.github/workflows/ai-test.yml']
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -s -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -H 'x-goog-api-key: AIzaSyANSg5b44Rr46blhoSPRvZYR7cB-oGxfu0' -H 'Referer: https://neolab-technologies.web.app/' \
+            https://firebasevertexai.googleapis.com/v1beta/projects/filtrom-dd311/models/gemini-4-hydrogen:generateContent \
+            -d '{"contents":[{"role":"user","parts":[{"text":"Say OK"}]}]}' | head -c 900 > ai-result.txt
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f ai-result.txt && git commit -qm "AI test result" && git push -q origin HEAD:neolab-site

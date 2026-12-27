@@ -1,0 +1,18 @@
+name: Deploy Neolab Website
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ironman85959-sudo/ironman85959-sudo.github.io
+          path: site
+      - run: |
+          echo '{"hosting":{"site":"neolab-technologies","public":"site","ignore":[".git/**",".github/**"]}}' > firebase.json
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: filtrom-dd311
+          channelId: live

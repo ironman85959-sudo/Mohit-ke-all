@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.util.L
 import android.content.Context
 import com.example.R
 import com.example.data.model.FiltromUtils
@@ -53,7 +54,7 @@ class SocialGraphRepository(
                     val u = doc.toObject(UserProfile::class.java, ServerTimestampBehavior.ESTIMATE)
                         ?: return@mapNotNull null
                     if (!u.discoverable) null
-                    else if (u.userId.isBlank()) u.copy(userId = doc.id) else u
+                    else u.withDocData(doc)
                 }
         }
 
@@ -62,9 +63,16 @@ class SocialGraphRepository(
             .snapshots()
             .map { doc ->
                 if (doc.exists()) doc.toObject(UserProfile::class.java, ServerTimestampBehavior.ESTIMATE)
-                    ?.let { if (it.userId.isBlank()) it.copy(userId = doc.id) else it }
+                    ?.withDocData(doc)
                 else null
             }
+
+    /** uid hamesha document id; web ki photo "photo" field me hoti hai, Android ki "photoUrl" me. */
+    private fun UserProfile.withDocData(doc: com.google.firebase.firestore.DocumentSnapshot): UserProfile =
+        copy(
+            userId = doc.id,
+            photoUrl = photoUrl?.takeIf { it.isNotBlank() } ?: (doc.get("photo") as? String)?.takeIf { it.isNotBlank() }
+        )
 
     fun observePrivatePrefs(uid: String): Flow<UserPrivatePrefs?> =
         db.collection("users").document(uid).collection("private").document("prefs")
@@ -103,6 +111,7 @@ class SocialGraphRepository(
                     "name" to cleanName,
                     "bio" to "",
                     "photoUrl" to photoUrlHint?.takeIf { it.length <= 300000 },
+                    "photo" to photoUrlHint?.takeIf { it.length <= 300000 },
                     "color" to color,
                     "privateProfile" to false,
                     "discoverable" to true,
@@ -118,6 +127,11 @@ class SocialGraphRepository(
                 ).filterValues { it != null }
                 userRef.set(profileMap).await()
             } else {
+                // web "photo" padhta hai: purane Android users ki photo wahan bhi daalo
+                val appPhoto = userSnap.getString("photoUrl")
+                if (!appPhoto.isNullOrBlank() && userSnap.getString("photo").isNullOrBlank()) {
+                    runCatching { userRef.update("photo", appPhoto).await() }
+                }
                 userRef.update(
                     mapOf(
                         "lastSeen" to FieldValue.serverTimestamp(),
@@ -165,6 +179,7 @@ class SocialGraphRepository(
         )
         if (photoUrl != null) {
             updates["photoUrl"] = photoUrl
+            updates["photo"] = photoUrl
         }
         db.collection("users").document(uid).update(updates.filterValues { it != null }).await()
     }
@@ -376,7 +391,7 @@ class SocialGraphRepository(
             val uid = requireUid()
             val me = db.collection("users").document(uid).get().await()
             check(me.getBoolean("suspended") != true && (me.getLong("strikes") ?: 0L) < 2) {
-                "Suspended account delete nahi ho sakta."
+                L("A suspended account cannot be deleted.", "Suspended account delete nahi ho sakta.")
             }
             // Apna saara content pehle hatao (userId ya uid dono field)
             for (name in listOf("posts", "reels", "stories", "highlights", "dreams")) {

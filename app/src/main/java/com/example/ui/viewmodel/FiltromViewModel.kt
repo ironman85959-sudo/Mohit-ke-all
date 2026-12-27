@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.util.L
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.Context
@@ -855,12 +856,12 @@ class FiltromViewModel(
         viewModelScope.launch {
             try {
                 ReelUploader.enqueue(context, job, videoUri, edit)
-                emitToast("Reel background me upload ho rahi hai.")
+                emitToast(L("Reel is uploading in the background.", "Reel background me upload ho rahi hai."))
                 onQueued()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emitToast(e.message ?: "Upload shuru nahi hui.")
+                emitToast(e.message ?: L("Upload did not start.", "Upload shuru nahi hui."))
                 onError()
             }
         }
@@ -882,6 +883,33 @@ class FiltromViewModel(
         com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
         if (reel.userId != currentUserId) bumpTask("reels")
+    }
+
+    fun addReelToStory(reel: ReelItem) {
+        val me = currentProfile() ?: return
+        // private account ki reel kisi aur ki story se sabko na dikhe
+        val owner = allUsers().firstOrNull { it.userId == reel.userId }
+        if (reel.userId != currentUserId && (owner == null || owner.privateProfile)) {
+            emitToast(L("This reel cannot be added to a story.", "Ye reel story par nahi lag sakti."))
+            return
+        }
+        viewModelScope.launch {
+            feedRepo.createStory(
+                me = me,
+                imageUrl = null,
+                videoUrl = reel.videoUrl,
+                transition = "None",
+                soundName = reel.soundName,
+                closeFriendsOnly = false,
+                closeFriendsList = emptyList(),
+                pollQuestion = null,
+                pollOptionA = null,
+                pollOptionB = null,
+                askQuestion = null
+            )
+                .onSuccess { emitToast(L("Added to your story.", "Story par lag gayi.")) }
+                .onFailure { emitToast(it.message ?: L("Could not add to story.", "Story par nahi lagi.")) }
+        }
     }
 
     fun addReelComment(reel: ReelItem, text: String) {
@@ -1214,7 +1242,7 @@ class FiltromViewModel(
             _busy.value = true
             if (socialRepo.deleteAccountDocuments().isFailure) {
                 _busy.value = false
-                emitToast("Account poora delete nahi hua. Dobara login karke try karo.")
+                emitToast(L("Account was not fully deleted. Sign in again and retry.", "Account poora delete nahi hua. Dobara login karke try karo."))
                 return@launch
             }
             val helper = CredentialAuthHelper(context)

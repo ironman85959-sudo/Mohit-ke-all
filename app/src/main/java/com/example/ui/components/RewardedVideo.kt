@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.util.L
 import android.app.Activity
 import android.content.pm.ApplicationInfo
 import android.widget.Toast
@@ -19,22 +20,22 @@ fun showRewardedVideo(activity: Activity, onReward: () -> Unit) {
     if (loading) return
     loading = true
     fun say(t: String) = Toast.makeText(activity, t, Toast.LENGTH_LONG).show()
-    say("Video load ho raha hai...")
+    say(L("Loading video...", "Video load ho raha hai..."))
     val debug = activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     RewardedAd.load(activity, if (debug) TEST_REWARDED else REWARDED, AdRequest.Builder().build(),
         object : RewardedAdLoadCallback() {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loading = false
                 say(if (error.code == AdRequest.ERROR_CODE_NETWORK_ERROR)
-                    "Video load nahi hua. Internet check karo, ya ad blocker / Private DNS band karo."
-                else "Abhi koi video available nahi. Thodi der baad try karo.")
+                    L("Video did not load. Check your internet, or turn off your ad blocker / Private DNS.", "Video load nahi hua. Internet check karo, ya ad blocker / Private DNS band karo.")
+                else L("No video available right now. Try again later.", "Abhi koi video available nahi. Thodi der baad try karo."))
             }
 
             override fun onAdLoaded(ad: RewardedAd) {
                 loading = false
                 if (activity.isFinishing || activity.isDestroyed) return
                 ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdFailedToShowFullScreenContent(error: AdError) = say("Video nahi chal paaya.")
+                    override fun onAdFailedToShowFullScreenContent(error: AdError) = say(L("The video could not play.", "Video nahi chal paaya."))
                 }
                 ad.show(activity) { onReward() }
             }

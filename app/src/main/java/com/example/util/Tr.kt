@@ -112,3 +112,7 @@ private val table: Map<String, Array<String>> = mapOf(
     "No archived posts." to arrayOf("कोई आर्काइव पोस्ट नहीं।", "Koi archived post nahi.", "No hay publicaciones archivadas.", "Tidak ada arsip.", "কোনো আর্কাইভ পোস্ট নেই।"),
     "Language" to arrayOf("भाषा", "Bhasha", "Idioma", "Bahasa", "ভাষা")
 )
+
+/** Toast/error/message: Hinglish sirf tab jab app ki language Hinglish ya Hindi ho, warna English. */
+fun L(english: String, hinglish: String): String =
+    if (AppLang.code == "hing" || AppLang.code == "hi") hinglish else english

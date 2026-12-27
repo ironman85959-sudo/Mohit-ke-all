@@ -1,5 +1,6 @@
 package com.example.data.video
 
+import com.example.util.L
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -196,7 +197,7 @@ class ReelExporter(private val context: Context) {
         } finally {
             runCatching { retriever.release() }
         }
-        val frame = grabbed ?: throw IllegalStateException("Freeze frame nikal nahi payi.")
+        val frame = grabbed ?: throw IllegalStateException(L("Could not capture the freeze frame.", "Freeze frame nikal nahi payi."))
         val file = File(context.cacheDir, "reel_freeze_${System.nanoTime()}.jpg")
         temps.add(file)
         FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 95, it) }
@@ -245,7 +246,7 @@ class ReelExporter(private val context: Context) {
         temps: MutableList<File>,
         sound: EditedMediaItemSequence?
     ): Composition {
-        require(req.segments.isNotEmpty()) { "Koi part bacha nahi, export nahi ho sakta." }
+        require(req.segments.isNotEmpty()) { L("No part left, cannot export.", "Koi part bacha nahi, export nahi ho sakta.") }
         val items = req.segments.map { seg ->
             when (seg) {
                 is Segment.Clip -> clipItem(req.sourceUri, seg, req.keepAudio)
@@ -331,7 +332,7 @@ class ReelExporter(private val context: Context) {
             readTimeout = 30_000
         }
         conn.getInputStream().use { input -> f.outputStream().use { out -> input.copyTo(out) } }
-        if (f.length() < 1024L) throw IllegalStateException("Sound file download nahi hui.")
+        if (f.length() < 1024L) throw IllegalStateException(L("Sound file did not download.", "Sound file download nahi hui."))
         f
     }
 

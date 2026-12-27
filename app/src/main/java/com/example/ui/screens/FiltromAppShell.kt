@@ -489,10 +489,25 @@ private fun FiltromMainScaffold(
         }
     }
 
+    // har jagah profile photo ke liye
+    val photoUsers by vm.usersState.collectAsStateWithLifecycle()
+    val myProfile by vm.currentUserState.collectAsStateWithLifecycle()
+    LaunchedEffect(photoUsers, myProfile) {
+        val all = (photoUsers as? UiState.Success)?.data.orEmpty() +
+            listOfNotNull((myProfile as? UiState.Success)?.data)
+        com.example.ui.components.UserPhotos.map = all.mapNotNull { u -> u.photoUrl?.let { u.userId to it } }.toMap()
+    }
+
     // Batch E: calls + live
     val callCtx = androidx.compose.ui.platform.LocalContext.current
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     LaunchedEffect(vm.currentUserId) {
         com.example.service.CallNotifications.ensureChannels(callCtx)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         com.example.data.call.CallManager.attach(callCtx, vm.currentUserId)
         com.example.data.call.LiveManager.attach(callCtx, vm.currentUserId)
         if (com.example.service.CallPrefs.listenerOn(callCtx)) com.example.service.CallListenerService.start(callCtx)

@@ -1,5 +1,6 @@
 package com.example.data.call
 
+import com.example.util.L
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -170,7 +171,7 @@ object CallManager {
                     val d = db.collection("users").document(u).get().await()
                     val p = Person(
                         u, d.getString("name") ?: "user", d.getString("color") ?: "#3B4CCA",
-                        d.getString("photo") ?: d.getString("photoUrl")
+                        d.getString("photoUrl")?.takeIf { it.isNotBlank() } ?: d.getString("photo")
                     )
                     _people.value = _people.value + (u to p)
                 }
@@ -456,7 +457,7 @@ object CallManager {
                 s.sharing = true
                 publish(s)
             } else {
-                _messages.tryEmit("Screen share shuru nahi ho paya.")
+                _messages.tryEmit(L("Could not start screen share.", "Screen share shuru nahi ho paya."))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import com.example.util.AppLang
 import com.example.util.tr
 import androidx.compose.animation.core.animateFloat
@@ -1011,7 +1012,7 @@ fun SettingsScreen(
                 title = { Text("Recently Watched") },
                 text = {
                     androidx.compose.foundation.lazy.LazyColumn {
-                        if (items.isEmpty()) item { Text("Abhi kuch nahi dekha.") }
+                        if (items.isEmpty()) item { Text(L("Nothing watched yet.", "Abhi kuch nahi dekha.")) }
                         items(items.size) { i ->
                             TextButton(onClick = { opener.openUri(items[i].url) }) {
                                 Text("${i + 1}. Reel by ${items[i].author}")

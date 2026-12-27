@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -59,8 +60,8 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val email = (cfg["email"] as? String).orEmpty().trim()
     val price = (cfg["price"] as? String)?.takeIf { it.isNotBlank() } ?: "30"
     val note = (cfg["note"] as? String)?.takeIf { it.isNotBlank() }
-        ?: "Filtrom Verified ke liye ₹$price ka recharge code support email par bhejo, saath me apna username aur User ID. " +
-        "Verify hone ke baad admin badge de dega. Apna password kabhi mat bhejna."
+        ?: L("To get Filtrom Verified, send a ₹$price recharge code to the support email with your username and User ID. ", "Filtrom Verified ke liye ₹$price ka recharge code support email par bhejo, saath me apna username aur User ID. ") +
+        L("The admin will give the badge after verifying. Never send your password.", "Verify hone ke baad admin badge de dega. Apna password kabhi mat bhejna.")
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -74,7 +75,7 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 Text("Filtrom Verified", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             if (me?.verified == true) {
-                Text("Aapke profile par Filtrom Verified badge hai.", style = MaterialTheme.typography.bodyMedium)
+                Text(L("Your profile has the Filtrom Verified badge.", "Aapke profile par Filtrom Verified badge hai."), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
                     "Profile par chamakta verified badge pao.",
@@ -94,7 +95,7 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(note, style = MaterialTheme.typography.bodyMedium)
                     if (email.isBlank()) {
-                        Text("Support email abhi set nahi hua.", color = MaterialTheme.colorScheme.error)
+                        Text(L("Support email is not set yet.", "Support email abhi set nahi hua."), color = MaterialTheme.colorScheme.error)
                     } else {
                         Text("Support: $email", fontWeight = FontWeight.Bold)
                         OutlinedButton(
@@ -128,10 +129,10 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                                         ).await()
                                         requested = true
                                         vm.emitToast("Request admin ko bhej di.")
-                                    }.onFailure { vm.emitToast("Request nahi gayi.") }
+                                    }.onFailure { vm.emitToast(L("Request was not sent.", "Request nahi gayi.")) }
                                 }
                             }
-                        ) { Text(if (requested) "Request bhej di" else "Maine email bhej diya") }
+                        ) { Text(if (requested) L("Request sent", "Request bhej di") else L("I have sent the email", "Maine email bhej diya")) }
                     }
                 }
             },

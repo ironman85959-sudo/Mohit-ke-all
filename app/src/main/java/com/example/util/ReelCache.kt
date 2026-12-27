@@ -48,13 +48,19 @@ object ReelCache {
         )
         .build()
 
+    /** Cloudinary video ko halka (720p) mangao; baaki URL waise hi. */
+    fun playUrl(url: String): String =
+        if (url.startsWith("https://res.cloudinary.com/") && url.contains("/video/upload/v")) {
+            url.replace("/video/upload/v", "/video/upload/q_auto:eco,w_720,c_limit,vc_h264/v")
+        } else url
+
     fun remove(context: Context, url: String) {
         runCatching { cache(context.applicationContext).removeResource(url) }
     }
 
     suspend fun prefetch(context: Context, url: String) = withContext(Dispatchers.IO) {
         if (!url.startsWith("http")) return@withContext
-        val spec = DataSpec.Builder().setUri(Uri.parse(url)).setLength(PREFETCH_BYTES).build()
+        val spec = DataSpec.Builder().setUri(Uri.parse(playUrl(url))).setLength(PREFETCH_BYTES).build()
         try {
             CacheWriter(source(context).createDataSource(), spec, null) { _, _, _ -> ensureActive() }.cache()
         } catch (e: java.io.IOException) {

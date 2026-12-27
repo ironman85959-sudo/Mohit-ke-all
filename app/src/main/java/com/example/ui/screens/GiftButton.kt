@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -15,7 +16,7 @@ import kotlinx.coroutines.tasks.await
 /** Coins ya diamonds gift karo. Rules dono wallet ko isi gift se match karti hain. */
 private suspend fun sendGift(to: String, kind: String, amount: Long): String {
     val db = FirebaseFirestore.getInstance()
-    val from = FirebaseAuth.getInstance().currentUser?.uid ?: return "Login karo."
+    val from = FirebaseAuth.getInstance().currentUser?.uid ?: return L("Please sign in.", "Login karo.")
     val col = if (kind == "coins") "wallets" else "dwallets"
     val gift = db.collection("gifts").document()
     return try {
@@ -24,14 +25,14 @@ private suspend fun sendGift(to: String, kind: String, amount: Long): String {
             val theirs = db.collection(col).document(to)
             val a = tx.get(mine)
             val have = a.getLong(kind) ?: 0L
-            if (have < amount) return@runTransaction "Itne $kind nahi hain."
+            if (have < amount) return@runTransaction L("You do not have that many $kind.", "Itne $kind nahi hain.")
             tx.set(gift, mapOf("from" to from, "to" to to, "kind" to kind, "amount" to amount, "at" to FieldValue.serverTimestamp()))
             tx.update(mine, mapOf(kind to have - amount, "lastGift" to gift.id))
             tx.update(theirs, mapOf(kind to FieldValue.increment(amount), "lastGift" to gift.id))
-            "Gift bhej diya!"
+            L("Gift sent!", "Gift bhej diya!")
         }.await()
     } catch (e: Exception) {
-        "Gift nahi gaya: ${e.message}"
+        L("Gift not sent: ${e.message}", "Gift nahi gaya: ${e.message}")
     }
 }
 
@@ -48,7 +49,7 @@ fun GiftButton(toUid: String) {
     val amount = text.toLongOrNull() ?: 0L
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
-        title = { Text("Gift bhejo") },
+        title = { Text(L("Send gift", "Gift bhejo")) },
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

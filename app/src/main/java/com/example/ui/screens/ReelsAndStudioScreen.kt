@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -209,6 +210,8 @@ fun ReelsScreen(
                     }
                     VerticalPager(
                         state = pagerState,
+                        // aas-paas wali reel pehle se taiyar
+                        beyondViewportPageCount = 1,
                         modifier = Modifier.fillMaxSize()
                     ) { pageIdx ->
                         val reel = visibleReels[pageIdx]
@@ -241,6 +244,7 @@ fun ReelsScreen(
                             },
                             onDelete = { vm.deleteReel(reel.id) },
                             onEdit = { caption, description -> vm.editReel(reel.id, caption, description) },
+                            onAddToStory = { vm.addReelToStory(reel) },
                             onReport = { reason -> vm.submitReport("reel", reel.id, reel.userId, reel.caption, reason) }
                         )
                     }
@@ -302,7 +306,7 @@ fun ReelsScreen(
                 LazyColumn(modifier = Modifier.height(260.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(comments, key = { it.id }) { c ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp)
+                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp, userId = c.userId)
                             Column {
                                 Text("@${c.authorName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 Text(c.text, style = MaterialTheme.typography.bodyMedium)
@@ -391,7 +395,8 @@ private fun ReelPlayerCard(
     onUseSound: (String, String?) -> Unit,
     onDelete: () -> Unit,
     onEdit: (String, String) -> Unit,
-    onReport: (String) -> Unit
+    onReport: (String) -> Unit,
+    onAddToStory: () -> Unit
 ) {
     var reporting by remember(reel.id) { mutableStateOf(false) }
     if (reporting) {
@@ -508,12 +513,14 @@ private fun ReelPlayerCard(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (retried) return
                     retried = true
-                    com.example.util.ReelCache.remove(playerContext, reel.videoUrl)
+                    // halka version na chale to asli video
+                    com.example.util.ReelCache.remove(playerContext, com.example.util.ReelCache.playUrl(reel.videoUrl))
+                    player.setMediaItem(androidx.media3.common.MediaItem.fromUri(reel.videoUrl))
                     player.prepare()
                 }
             })
             player.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
-            player.setMediaItem(androidx.media3.common.MediaItem.fromUri(reel.videoUrl))
+            player.setMediaItem(androidx.media3.common.MediaItem.fromUri(com.example.util.ReelCache.playUrl(reel.videoUrl)))
             player.prepare()
             onDispose { player.release() }
         }
@@ -604,7 +611,7 @@ private fun ReelPlayerCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.clickable(onClick = onAuthorClick)
                 ) {
-                    AvatarBadge(reel.authorName, reel.authorColor, reel.authorPhoto, size = 36.dp)
+                    AvatarBadge(reel.authorName, reel.authorColor, reel.authorPhoto, size = 36.dp, userId = reel.userId)
                     Text("@${reel.authorName}", color = Color.White, fontWeight = FontWeight.Bold)
                     reel.filterName?.let {
                         Surface(color = Color.White.copy(alpha = 0.2f), shape = RoundedCornerShape(8.dp)) {
@@ -677,6 +684,7 @@ private fun ReelPlayerCard(
                     }
                     Text("${reel.commentsCount}", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
+                TextButton(onClick = onAddToStory) { Text("➕ Story", color = Color.White) }
                 IconButton(onClick = onShare) {
                     Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Share reel", tint = Color.White)
                 }
@@ -780,7 +788,7 @@ fun ReelStudioDialog(
                         Bitmap.createScaledBitmap(b, 720, (b.height * 720f / b.width).toInt().coerceAtLeast(1), true)
                     } else b
                 }
-                if (bmp != null) editState.addImageLayer(bmp) else vm.emitToast("Image load nahi hui.")
+                if (bmp != null) editState.addImageLayer(bmp) else vm.emitToast(L("Image did not load.", "Image load nahi hui."))
             }
         }
     }
@@ -1220,7 +1228,7 @@ fun ReelStudioDialog(
                 }
                 if (soundUrl != null) {
                     Text(
-                        "Sound start ${"%.1f".format(soundOffset)}s · video ke neeche loop hoti hai, export me mix hogi",
+                        "Sound start ${"%.1f".format(soundOffset)}" + L("s · loops under the video and is mixed in the export", "s · video ke neeche loop hoti hai, export me mix hogi"),
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -1393,11 +1401,11 @@ fun ReelStudioDialog(
 
                         val segs = editState.segments()
                         if (segs.isEmpty()) {
-                            vm.emitToast("Koi part bacha nahi.")
+                            vm.emitToast(L("No part left.", "Koi part bacha nahi."))
                             return@Button
                         }
                         if (editState.outputLength() > ReelEditMath.MAX_REEL_SEC + 0.5f) {
-                            vm.emitToast("Reel max ${ReelEditMath.MAX_REEL_SEC.toInt()} sec ki ho sakti hai. Trim/split/speed se chhoti karo.")
+                            vm.emitToast(L("A reel can be at most ${ReelEditMath.MAX_REEL_SEC.toInt()} seconds. Shorten it with trim/split/speed.", "Reel max ${ReelEditMath.MAX_REEL_SEC.toInt()} sec ki ho sakti hai. Trim/split/speed se chhoti karo."))
                             return@Button
                         }
                         val sz = previewSize
@@ -1447,7 +1455,7 @@ fun ReelStudioDialog(
                 ) {
                     Text(
                         when {
-                            publishing -> "Shuru ho rahi hai…"
+                            publishing -> L("Starting…", "Shuru ho rahi hai…")
                             else -> "Publish Reel"
                         }
                     )
@@ -1463,7 +1471,7 @@ fun ReelStudioDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "Videos isi order me ek ke baad ek judengi. Order up/down se badlo.",
+                        L("Videos are joined in this order. Use up/down to reorder.", "Videos isi order me ek ke baad ek judengi. Order up/down se badlo."),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Column(
@@ -1501,7 +1509,7 @@ fun ReelStudioDialog(
                             }
                         }
                     }
-                    if (merging) Text("Merge ho raha hai… $mergePct%", style = MaterialTheme.typography.labelLarge)
+                    if (merging) Text(L("Merging… $mergePct%", "Merge ho raha hai… $mergePct%"), style = MaterialTheme.typography.labelLarge)
                 }
             },
             confirmButton = {
@@ -1517,7 +1525,7 @@ fun ReelStudioDialog(
                                 videoUri = Uri.fromFile(f)
                                 mergeUris = emptyList()
                                 showMerge = false
-                                vm.emitToast("Merge ho gaya. Ab trim/filter/sound edit karo.")
+                                vm.emitToast(L("Merged. Now edit trim/filter/sound.", "Merge ho gaya. Ab trim/filter/sound edit karo."))
                             }.onFailure { vm.emitToast("Merge fail: ${it.message ?: "unknown error"}") }
                         }
                     }

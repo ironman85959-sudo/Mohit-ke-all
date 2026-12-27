@@ -1,5 +1,6 @@
 package com.example.ui.call
 
+import com.example.util.L
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -146,7 +147,7 @@ fun GoLiveDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
         title = { Text("Go live") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Followers ko LIVE ring dikhegi. Ek time par 8 viewers tak best chalta hai.")
+                Text(L("Followers will see a LIVE ring. Works best with up to 8 viewers at a time.", "Followers ko LIVE ring dikhegi. Ek time par 8 viewers tak best chalta hai."))
                 OutlinedTextField(
                     value = title, onValueChange = { title = it.take(60) },
                     placeholder = { Text("Add a title (optional)") }, singleLine = true
@@ -161,7 +162,7 @@ fun GoLiveDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                         Text("Show my facecam (optional)")
                     }
                     Text(
-                        "Aapki poori screen viewers ko dikhegi (notifications bhi). Zaroorat ho to Do Not Disturb on kar lo.",
+                        L("Viewers will see your whole screen (including notifications). Turn on Do Not Disturb if needed.", "Aapki poori screen viewers ko dikhegi (notifications bhi). Zaroorat ho to Do Not Disturb on kar lo."),
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                     )
                 }
@@ -224,7 +225,7 @@ fun LiveDialog(s: LiveState, people: Map<String, Person>, onModerate: (String) -
                 if (s.amHost && s.screen) {
                     // Apni hi screen dikhane se mirror-in-mirror ho jata hai, isliye sirf message
                     Text(
-                        "📱 You are sharing your screen\nViewers aapki screen dekh rahe hain",
+                        L("📱 You are sharing your screen\nViewers can see your screen", "📱 You are sharing your screen\nViewers aapki screen dekh rahe hain"),
                         color = Color(0xFFB0B8C0), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center)
                     )

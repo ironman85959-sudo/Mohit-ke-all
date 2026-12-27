@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.util.L
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.Context
@@ -35,7 +36,7 @@ fun AdBanner(modifier: Modifier = Modifier) {
     var blocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (blocked) {
         androidx.compose.material3.Text(
-            "Ad load nahi hua. Ad blocker ya Private DNS on ho to Filtrom ke liye band kar do, isi se app free chalti hai.",
+            L("The ad did not load. If an ad blocker or Private DNS is on, turn it off for Filtrom; ads keep the app free.", "Ad load nahi hua. Ad blocker ya Private DNS on ho to Filtrom ke liye band kar do, isi se app free chalti hai."),
             modifier = modifier.fillMaxWidth()
         )
     }

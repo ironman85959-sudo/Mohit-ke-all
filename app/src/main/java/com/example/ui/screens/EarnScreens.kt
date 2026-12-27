@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,7 +143,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(
-                "Tasks poore karo, coins kamao. Roz ke tasks har din naye ho jate hain. Coins se Shop me cheezein kharido!",
+                L("Complete tasks and earn coins. Daily tasks reset every day. Spend coins in the Shop!", "Tasks poore karo, coins kamao. Roz ke tasks har din naye ho jate hain. Coins se Shop me cheezein kharido!"),
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -209,10 +210,10 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
     var confirm by remember { mutableStateOf<PromoPlan?>(null) }
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Coins dekar apni reel ko feed me upar dikhao (promote).")
-        if (mine.isEmpty()) Text("Pehle koi reel post karo.")
+        Text(L("Spend coins to push your reel higher in the feed (promote).", "Coins dekar apni reel ko feed me upar dikhao (promote)."))
+        if (mine.isEmpty()) Text(L("Post a reel first.", "Pehle koi reel post karo."))
         else {
-            Text("Reel chuno", fontWeight = FontWeight.Bold)
+            Text(L("Choose a reel", "Reel chuno"), fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 mine.forEach { r ->
                     FilterChip(
@@ -222,8 +223,8 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
                 }
             }
         }
-        Text("Plan chuno", fontWeight = FontWeight.Bold)
-        if (livePlans.isEmpty()) Text("Abhi koi promotion plan nahi hai.")
+        Text(L("Choose a plan", "Plan chuno"), fontWeight = FontWeight.Bold)
+        if (livePlans.isEmpty()) Text(L("No promotion plans right now.", "Abhi koi promotion plan nahi hai."))
         livePlans.forEach { p ->
             Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -259,14 +260,14 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
     confirm?.let { p ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Reel promote karein?") },
-            text = { Text("${p.coins} coins me ${p.days} din tak aapki reel feed me upar dikhegi.") },
+            title = { Text(L("Promote this reel?", "Reel promote karein?")) },
+            text = { Text(L("Your reel will be shown higher in the feed for ${p.days} days for ${p.coins} coins.", "${p.coins} coins me ${p.days} din tak aapki reel feed me upar dikhegi.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
                     scope.launch {
                         val e = eco.promoteReel(uid, reelId, p)
-                        Toast.makeText(ctx, e ?: "Promotion shuru ho gayi 🚀", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, e ?: L("Promotion started 🚀", "Promotion shuru ho gayi 🚀"), Toast.LENGTH_LONG).show()
                     }
                 }) { Text("Haan") }
             },
@@ -318,7 +319,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             Button(onClick = {
                 scope.launch {
                     val e = eco.adminSavePlan(pName, pCoins.toLongOrNull() ?: 0L, pDays.toLongOrNull() ?: 0L, pValid.toIntOrNull() ?: 0)
-                    toast(e ?: "Plan add ho gaya ✔")
+                    toast(e ?: L("Plan added ✔", "Plan add ho gaya ✔"))
                     if (e == null) { pName = ""; pCoins = "" }
                 }
             }) { Text("Add plan") }
@@ -339,7 +340,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         }
         Section("📣 Active promotions") {
             val live = promos.filter { it.active && it.endsAt > now }
-            if (live.isEmpty()) Text("Abhi koi promotion nahi chal rahi.")
+            if (live.isEmpty()) Text(L("No promotion running right now.", "Abhi koi promotion nahi chal rahi."))
             live.forEach { pr ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

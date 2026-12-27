@@ -42,6 +42,9 @@ class FeedAndContentRepository(
     private fun randomId(prefix: String): String =
         "${prefix}_${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
+    private fun photoOf(u: Map<String, Any>): String? =
+        (u["photoUrl"] as? String)?.takeIf { it.isNotBlank() } ?: (u["photo"] as? String)?.takeIf { it.isNotBlank() }
+
     // --- POSTS ---
 
     // Web app (filtrom-dd311) ke posts padhta hai: uid/img/imgs/time/poll/votes/collab/cok
@@ -85,7 +88,7 @@ class FeedAndContentRepository(
             userId = uid,
             authorName = u["name"] as? String ?: "user",
             authorColor = u["color"] as? String ?: "#3B4CCA",
-            authorPhoto = u["photo"] as? String,
+            authorPhoto = photoOf(u),
             text = d["text"] as? String ?: "",
             imageUrls = if (imgs.isNotEmpty()) imgs else listOfNotNull(one),
             pollOptions = ((d["poll"] ?: d["pollOptions"]) as? List<*>)?.filterIsInstance<String>().orEmpty(),
@@ -516,7 +519,7 @@ class FeedAndContentRepository(
             userId = uid,
             authorName = u["name"] as? String ?: (d["authorName"] as? String) ?: "user",
             authorColor = u["color"] as? String ?: (d["authorColor"] as? String) ?: "#3B4CCA",
-            authorPhoto = u["photo"] as? String ?: d["authorPhoto"] as? String,
+            authorPhoto = photoOf(u) ?: d["authorPhoto"] as? String,
             videoUrl = video,
             thumbUrl = (d["thumb"] ?: d["thumbUrl"]) as? String,
             caption = d["caption"] as? String ?: "",

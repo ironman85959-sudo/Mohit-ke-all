@@ -325,6 +325,7 @@ fun HomeFeedScreen(
                             .clickable { onOpenStoryViewer(ownerStories) }
                     ) {
                         AvatarBadge(
+                            userId = first.userId,
                             name = first.authorName,
                             colorHex = first.authorColor,
                             photoUrl = first.authorPhoto,
@@ -732,7 +733,7 @@ fun HomeFeedScreen(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp)
+                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp, userId = c.userId)
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("@${c.authorName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -981,7 +982,7 @@ fun PostCard(
                         .weight(1f)
                         .clickable(onClick = onAuthorClick)
                 ) {
-                    AvatarBadge(post.authorName, post.authorColor, post.authorPhoto, size = 40.dp)
+                    AvatarBadge(post.authorName, post.authorColor, post.authorPhoto, size = 40.dp, userId = post.userId)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(

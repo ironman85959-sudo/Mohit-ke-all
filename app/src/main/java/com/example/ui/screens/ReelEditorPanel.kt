@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import android.graphics.Bitmap
@@ -237,7 +238,7 @@ class ReelEditState {
 
     fun addEvent(): String? {
         val len = outputLength()
-        if (len <= 0f) return "Pehle video chuno."
+        if (len <= 0f) return L("Choose a video first.", "Pehle video chuno.")
         val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
         val d = if (evKind == TimelineFx.KIND_TRANS) 0.8f else evDur
         events.add(EditEvent(evKind, evName, minOf(t, maxOf(0f, len - 0.1f)), d))
@@ -248,7 +249,7 @@ class ReelEditState {
     /** Har kept part ke shuru par chuna hua filter/effect/transition (web eas). */
     fun addEventAtEverySplit(): String? {
         val kept = keptParts()
-        if (kept.size < 2) return "Pehle video ko split karo (✂), phir ye try karo."
+        if (kept.size < 2) return L("Split the video first (✂), then try this.", "Pehle video ko split karo (✂), phir ye try karo.")
         var n = 0
         for ((idx, p) in kept.withIndex()) {
             if (evKind == TimelineFx.KIND_TRANS && idx == 0) continue
@@ -258,7 +259,7 @@ class ReelEditState {
             events.add(EditEvent(evKind, evName, at, d))
             n++
         }
-        return if (n == 0) "Koi jagah nahi mili." else null
+        return if (n == 0) L("No room found.", "Koi jagah nahi mili.") else null
     }
 
     fun shiftEvents(dt: Float) {
@@ -291,7 +292,7 @@ class ReelEditState {
     fun addFreeze(): String? {
         val t = playhead
         val ok = effectiveParts().any { !it.deleted && t >= it.a && t < it.b - 0.1f }
-        if (!ok) return "Freeze ke liye playhead kisi rakhe hue part ke andar rakho."
+        if (!ok) return L("Put the playhead inside a kept part to freeze.", "Freeze ke liye playhead kisi rakhe hue part ke andar rakho.")
         if (freezes.size >= 5) return "Max 5 freeze frames."
         freezes.add(EditFreeze(t, freezeDur))
         return null
@@ -318,7 +319,7 @@ class ReelEditState {
         val t = playhead
         val m = ReelEditMath.MIN_PART_SEC
         val i = parts.indexOfFirst { t > it.a + m && t < it.b - m }
-        if (i < 0) return "Playhead ko kisi part ke beech me rakho (kinare par nahi)."
+        if (i < 0) return L("Put the playhead inside a part (not on its edge).", "Playhead ko kisi part ke beech me rakho (kinare par nahi).")
         val p = parts[i]
         parts[i] = p.copy(b = t)
         parts.add(i + 1, p.copy(a = t))
@@ -329,7 +330,7 @@ class ReelEditState {
     fun toggleDelete(): String? {
         val i = selectedPart
         val p = parts.getOrNull(i) ?: return null
-        if (!p.deleted && parts.count { !it.deleted } < 2) return "Kam se kam ek part rakhna hoga."
+        if (!p.deleted && parts.count { !it.deleted } < 2) return L("You must keep at least one part.", "Kam se kam ek part rakhna hoga.")
         parts[i] = p.copy(deleted = !p.deleted)
         return null
     }
@@ -403,7 +404,7 @@ fun ReelEditorPanel(
     val dur = state.durationSec
     if (dur <= 0f) {
         Text(
-            "Video record/pick karo, phir edit tools (trim, split, speed, text, watermark) khulenge.",
+            L("Record or pick a video to unlock editing tools (trim, split, speed, text, watermark).", "Video record/pick karo, phir edit tools (trim, split, speed, text, watermark) khulenge."),
             color = Color.LightGray,
             style = MaterialTheme.typography.labelSmall
         )
@@ -576,7 +577,7 @@ fun ReelEditorPanel(
             }
             if (state.reverse) {
                 Text(
-                    "Reverse me export 2 baar chalta hai, thoda zyada time lagega.",
+                    L("Reverse exports twice, so it takes a bit longer.", "Reverse me export 2 baar chalta hai, thoda zyada time lagega."),
                     color = Color.LightGray,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -584,7 +585,7 @@ fun ReelEditorPanel(
         }
 
         if (tab == "Effects") {
-            Text("Transition (reel ke shuru aur end me)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Text(L("Transition (at the start and end of the reel)", "Transition (reel ke shuru aur end me)"), color = Color.White, style = MaterialTheme.typography.labelSmall)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -648,7 +649,7 @@ fun ReelEditorPanel(
             if (state.evKind != TimelineFx.KIND_TRANS) {
                 LabeledSlider("Length", state.evDur, 0.3f..5f) { v -> state.evDur = v }
             } else {
-                Text("Transition 0.8s ka hota hai.", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                Text(L("A transition lasts 0.8s.", "Transition 0.8s ka hota hai."), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -691,7 +692,7 @@ fun ReelEditorPanel(
                     TextButton(onClick = {
                         state.events.removeAt(state.selEvent)
                         state.selEvent = -1
-                    }) { Text("🗑 Ye span hatao") }
+                    }) { Text(L("🗑 Remove this span", "🗑 Ye span hatao")) }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -699,11 +700,11 @@ fun ReelEditorPanel(
                 ) {
                     OutlinedButton(onClick = { state.shiftEvents(-0.5f) }) { Text("◀ -0.5s") }
                     OutlinedButton(onClick = { state.shiftEvents(0.5f) }) { Text("+0.5s ▶") }
-                    OutlinedButton(onClick = { state.events.clear(); state.selEvent = -1 }) { Text("✕ Sab hatao") }
+                    OutlinedButton(onClick = { state.events.clear(); state.selEvent = -1 }) { Text(L("✕ Remove all", "✕ Sab hatao")) }
                 }
             }
             Text(
-                "Effects timeline ka asar sirf export ke baad dikhega (preview me nahi).",
+                L("The effects timeline shows only after export (not in preview).", "Effects timeline ka asar sirf export ke baad dikhega (preview me nahi)."),
                 color = Color.LightGray,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -721,7 +722,7 @@ fun ReelEditorPanel(
             val vk = state.vkf.getOrNull(state.vSel())
             if (vk != null) {
                 Text(
-                    "Zoom / Pan / Rotate / Opacity ab keyframe ◆ ${"%.1f".format(vk.t)}s ko badal rahe hain.",
+                    L("Zoom / Pan / Rotate / Opacity now edit keyframe ◆ ", "Zoom / Pan / Rotate / Opacity ab keyframe ◆ ") + "%.1f".format(vk.t) + L("s.", "s ko badal rahe hain."),
                     color = FiltromAmber,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -739,7 +740,7 @@ fun ReelEditorPanel(
                 TextButton(onClick = { state.adjust = EditAdjust() }) { Text("Reset adjust") }
             }
             Text(
-                "Adjust ka asar sirf export ke baad dikhega (preview me nahi).",
+                L("Adjustments show only after export (not in preview).", "Adjust ka asar sirf export ke baad dikhega (preview me nahi)."),
                 color = Color.LightGray,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -783,7 +784,7 @@ fun ReelEditorPanel(
                 val si = state.vSel()
                 val sk = state.vkf.getOrNull(si)
                 if (sk != null) {
-                    Text("Is key ke baad ka easing", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Text(L("Easing after this key", "Is key ke baad ka easing"), color = Color.White, style = MaterialTheme.typography.labelSmall)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -796,11 +797,11 @@ fun ReelEditorPanel(
                             )
                         }
                     }
-                    TextButton(onClick = { state.vkf.removeAt(si) }) { Text("🗑 Ye keyframe hatao") }
+                    TextButton(onClick = { state.vkf.removeAt(si) }) { Text(L("🗑 Remove this keyframe", "🗑 Ye keyframe hatao")) }
                 }
             }
             Text(
-                "Preview me video ka zoom/pan sirf amber guide-frame se dikhta hai; asli asar export me aata hai.",
+                L("In preview, video zoom/pan is shown only by the amber guide frame; the real effect appears in the export.", "Preview me video ka zoom/pan sirf amber guide-frame se dikhta hai; asli asar export me aata hai."),
                 color = Color.LightGray,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -825,7 +826,7 @@ fun ReelEditorPanel(
                 }
                 LabeledSlider("Strength", ck.similarity, 0.05f..0.5f) { v -> state.chroma = state.chroma.copy(similarity = v) }
                 LabeledSlider("Soft edge", ck.smooth, 0.01f..0.3f) { v -> state.chroma = state.chroma.copy(smooth = v) }
-                Text("Hata hua hissa is rang se bharega", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Text(L("Fill the removed area with this color", "Hata hua hissa is rang se bharega"), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TEXT_COLORS.forEach { c ->
                         Box(
@@ -996,7 +997,7 @@ fun ReelEditorPanel(
                         )
                     }
                 }
-                Text("Blend (sirf export me dikhta hai)", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Text(L("Blend (shows only in export)", "Blend (sirf export me dikhta hai)"), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -1068,7 +1069,7 @@ fun ReelEditorPanel(
                     val lk = layer.kf.getOrNull(lsi)
                     if (lk != null) {
                         Text(
-                            "X/Y/Size/Rotate/Opacity sliders aur preview drag ab key ◆ ${"%.1f".format(lk.t)}s ko badal rahe hain.",
+                            L("X/Y/Size/Rotate/Opacity sliders and preview drag now edit key ◆ ", "X/Y/Size/Rotate/Opacity sliders aur preview drag ab key ◆ ") + "%.1f".format(lk.t) + L("s.", "s ko badal rahe hain."),
                             color = FiltromAmber,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -1090,7 +1091,7 @@ fun ReelEditorPanel(
                         }
                         TextButton(onClick = {
                             state.updateLayer(li) { l -> l.copy(kf = l.kf.toMutableList().also { it.removeAt(lsi) }) }
-                        }) { Text("🗑 Ye keyframe hatao") }
+                        }) { Text(L("🗑 Remove this keyframe", "🗑 Ye keyframe hatao")) }
                     }
                 }
                 val lg = layer.kf.getOrNull(state.lSel(layer))
@@ -1102,7 +1103,7 @@ fun ReelEditorPanel(
                 TextButton(onClick = {
                     state.layers.removeAt(li)
                     state.selectedLayer = -1
-                }) { Text("🗑 Layer hatao") }
+                }) { Text(L("🗑 Remove layer", "🗑 Layer hatao")) }
             }
         }
 

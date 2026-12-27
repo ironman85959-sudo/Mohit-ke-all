@@ -85,8 +85,10 @@ fun AvatarBadge(
     photoUrl: String?,
     size: Dp = 40.dp,
     ringColor: Color? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userId: String? = null
 ) {
+    val photo = userId?.let { UserPhotos.map[it] } ?: photoUrl
     val bgColor = remember(colorHex) { parseHexColor(colorHex) }
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
 
@@ -104,9 +106,9 @@ fun AvatarBadge(
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
-        if (!photoUrl.isNullOrBlank()) {
+        if (!photo.isNullOrBlank()) {
             FiltromNetworkOrDataImage(
-                model = photoUrl,
+                model = photo,
                 contentDescription = "$name avatar",
                 modifier = Modifier.fillMaxSize()
             )

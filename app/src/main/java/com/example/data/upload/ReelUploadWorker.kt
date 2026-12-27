@@ -1,5 +1,6 @@
 package com.example.data.upload
 
+import com.example.util.L
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,7 +44,7 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
     /** Dobara try karne se theek na hone wali galti. */
     private class Permanent(message: String) : Exception(message)
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = foreground(note("Reel upload ho rahi hai…", true))
+    override suspend fun getForegroundInfo(): ForegroundInfo = foreground(note(L("Uploading reel…", "Reel upload ho rahi hai…"), true))
 
     override suspend fun doWork(): Result {
         val jobId = inputData.getString("id") ?: return Result.failure()
@@ -55,7 +56,7 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
             runCatching { setForeground(getForegroundInfo()) }
             publish(jobId, folder, jobFile)
             folder.deleteRecursively()
-            done("Reel publish ho gayi ✔")
+            done(L("Reel published ✔", "Reel publish ho gayi ✔"))
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -72,17 +73,17 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
     private suspend fun publish(jobId: String, folder: File, jobFile: File) {
         val job = JSONObject(jobFile.readText())
         val uid = job.getString("uid")
-        if (FirebaseAuth.getInstance().currentUser?.uid != uid) throw Permanent("Isi account se login karo.")
+        if (FirebaseAuth.getInstance().currentUser?.uid != uid) throw Permanent(L("Sign in with the same account.", "Isi account se login karo."))
 
         val video = File(folder, "video.mp4")
         if (job.getBoolean("needsExport") && !video.exists()) {
             val edit = ReelUploader.pendingEdits[jobId]
-                ?: throw Permanent("App band hone se edit ruk gayi. Draft se dobara publish karo.")
+                ?: throw Permanent(L("Editing stopped because the app was closed. Publish again from the draft.", "App band hone se edit ruk gayi. Draft se dobara publish karo."))
             var last = -1
             val out = ReelExporter(ctx).export(edit) { pct ->
                 if (pct != last) {
                     last = pct
-                    notifications.notify(noteId, note("Video edit ho rahi hai… $pct%", true))
+                    notifications.notify(noteId, note(L("Editing video… $pct%", "Video edit ho rahi hai… $pct%"), true))
                 }
             }.getOrElse { throw Permanent("Export: ${it.message ?: "unknown error"}") }
             if (!out.renameTo(video)) {
@@ -92,12 +93,12 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
             ReelUploader.pendingEdits.remove(jobId)
         }
 
-        notifications.notify(noteId, note("Reel upload ho rahi hai…", true))
+        notifications.notify(noteId, note(L("Uploading reel…", "Reel upload ho rahi hai…"), true))
         val media = MediaUploadRepository(ctx)
         media.refreshConfig()
         if (!job.has("videoUrl")) {
             if (seconds(video) > MediaUploadRepository.MAX_REEL_SECONDS + 0.5) {
-                throw Permanent("Reel max ${MediaUploadRepository.MAX_REEL_SECONDS} sec ki ho sakti hai.")
+                throw Permanent(L("A reel can be at most ${MediaUploadRepository.MAX_REEL_SECONDS} seconds.", "Reel max ${MediaUploadRepository.MAX_REEL_SECONDS} sec ki ho sakti hai."))
             }
             job.put("videoUrl", media.uploadVideoUri(Uri.fromFile(video)).getOrThrow())
             jobFile.writeText(job.toString())

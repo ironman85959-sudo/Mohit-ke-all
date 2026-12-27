@@ -215,7 +215,7 @@ object ChatWallpaper {
                                         val have = (doc.get("owned") as? List<*>)?.filterIsInstance<String>().orEmpty()
                                         val balance = doc.getLong("diamonds") ?: 0
                                         if (w.id !in have) {
-                                            check(balance >= w.price) { "Diamonds kam hain." }
+                                            check(balance >= w.price) { L("Not enough diamonds.", "Diamonds kam hain.") }
                                             tx.update(wallet, mapOf("diamonds" to balance - w.price, "owned" to have + w.id))
                                         }
                                     }.await()
@@ -225,7 +225,7 @@ object ChatWallpaper {
                                 confirm = null
                             }
                         }
-                    ) { Text(if (diamonds >= w.price) "Buy" else "Diamonds kam hain") }
+                    ) { Text(if (diamonds >= w.price) "Buy" else L("Not enough diamonds", "Diamonds kam hain")) }
                 },
                 dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Cancel")) } }
             )

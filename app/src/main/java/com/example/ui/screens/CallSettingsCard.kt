@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -59,7 +60,7 @@ fun CallSettingsCard(modifier: Modifier = Modifier) {
                 })
             }
             Text(
-                "Ek chhoti silent notification rehti hai. Phone deep sleep me ho to Cloud Function wala FCM push bhi lagao (functions/index.js).",
+                L("A small silent notification stays on, so calls and notifications arrive even when the app is closed.", "Ek chhoti silent notification rehti hai. Phone deep sleep me ho to Cloud Function wala FCM push bhi lagao (functions/index.js)."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (Build.VERSION.SDK_INT >= 34) {

@@ -519,6 +519,7 @@ class FeedAndContentRepository(
             authorPhoto = u["photo"] as? String ?: d["authorPhoto"] as? String,
             videoUrl = video,
             thumbUrl = (d["thumb"] ?: d["thumbUrl"]) as? String,
+            description = d["description"] as? String ?: "",
             caption = d["caption"] as? String ?: "",
             filterName = d["filterName"] as? String,
             overlaySummary = d["overlaySummary"] as? String,

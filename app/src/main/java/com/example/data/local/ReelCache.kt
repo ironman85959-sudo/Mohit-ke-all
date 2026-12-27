@@ -16,6 +16,7 @@ object ReelCache {
         if (target.exists() || !url.startsWith("http")) return
         val part = File(target.path + ".part")
         runCatching {
+            if (System.currentTimeMillis() - part.lastModified() > 600_000) part.delete() // adhoora purana download
             if (!part.createNewFile()) return
             URL(url).openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
             part.renameTo(target)

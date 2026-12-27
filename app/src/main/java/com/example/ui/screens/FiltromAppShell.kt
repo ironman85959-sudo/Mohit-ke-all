@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.AddCircle
 import com.example.util.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -169,6 +170,8 @@ private fun FiltromMainScaffold(
     var chatInitialPeerUid by remember { mutableStateOf<String?>(null) }
 
     var showStoryEditor by remember { mutableStateOf(false) }
+    var showCreateMenu by remember { mutableStateOf(false) }
+    var openReelStudio by remember { mutableStateOf(false) }
     var viewerStories by remember { mutableStateOf<List<StoryItem>?>(null) }
 
     fun clearOverlays() {
@@ -262,6 +265,14 @@ private fun FiltromMainScaffold(
                     NavigationBar(windowInsets = WindowInsets.navigationBars) {
                         NAV_TABS.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
+                            if (idx == 3) {
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = { showCreateMenu = true },
+                                    icon = { Icon(Icons.Rounded.AddCircle, contentDescription = "Create") },
+                                    modifier = Modifier.testTag("nav_create")
+                                )
+                            }
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -279,6 +290,7 @@ private fun FiltromMainScaffold(
                                     }
                                 },
                                 label = { Text(tr(tab.label), maxLines = 1) },
+                                alwaysShowLabel = false,
                                 modifier = Modifier.testTag(tab.tag)
                             )
                         }
@@ -383,6 +395,8 @@ private fun FiltromMainScaffold(
                                 modifier = contentModifier
                             )
                             1 -> ReelsScreen(
+                                openStudio = openReelStudio,
+                                onStudioOpened = { openReelStudio = false },
                                 vm = vm,
                                 onOpenProfile = { uid ->
                                     if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
@@ -441,6 +455,27 @@ private fun FiltromMainScaffold(
     }
     com.example.ui.call.CallHost(vm)
 
+    if (showCreateMenu) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreateMenu = false },
+            title = { androidx.compose.material3.Text("Upload") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    listOf("Reel", "Post", "Story").forEach { kind ->
+                        androidx.compose.material3.TextButton(onClick = {
+                            showCreateMenu = false
+                            when (kind) {
+                                "Reel" -> { openReelStudio = true; selectedTab = 1 }
+                                "Post" -> selectedTab = 0
+                                else -> showStoryEditor = true
+                            }
+                        }) { androidx.compose.material3.Text(kind) }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
     if (showStoryEditor) {
         StoryEditorDialog(vm = vm, onDismiss = { showStoryEditor = false })
     }

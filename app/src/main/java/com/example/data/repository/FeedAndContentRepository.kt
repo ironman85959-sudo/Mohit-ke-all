@@ -543,6 +543,11 @@ class FeedAndContentRepository(
                 }.sortedBy { it.createdAt?.toDate()?.time ?: 0L }
             }
 
+    suspend fun editReelCaption(reelId: String, caption: String): Result<Unit> = runCatching {
+        db.collection("reels").document(reelId).update("caption", caption.trim()).await()
+        Unit
+    }
+
     suspend fun createReel(
         me: UserProfile,
         videoUrl: String,

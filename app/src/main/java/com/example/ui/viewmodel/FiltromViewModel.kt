@@ -815,22 +815,40 @@ class FiltromViewModel(
         val me = currentProfile() ?: return
         if (caption.isNotBlank() && !checkSafety(caption)) return
         viewModelScope.launch {
-            _busy.value = true
-            val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
-                emitToast(err.message ?: "Video upload failed.")
-                _busy.value = false
-                return@launch
-            }
-            val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
-            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
-                .onSuccess {
-                    notifyMentions(caption)
-                    emitToast("Reel published!")
-                    bumpTask("posted")
-                    onDone()
+            emitToast("Reel background me upload ho rahi hai.")
+            val queued = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val dir = java.io.File(context.filesDir, "uploads").apply { mkdirs() }
+                    val name = java.util.UUID.randomUUID().toString()
+                    val video = java.io.File(dir, "$name.mp4")
+                    context.contentResolver.openInputStream(videoUri)!!.use { input -> video.outputStream().use { input.copyTo(it) } }
+                    val thumb = thumbBitmap?.let { bmp ->
+                        java.io.File(dir, "$name.jpg").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) } }
+                    }
+                    val request = androidx.work.OneTimeWorkRequestBuilder<com.example.service.UploadReelWorker>()
+                        .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                        .setInputData(androidx.work.workDataOf(
+                            "uid" to currentUserId, "video" to video.path, "thumb" to thumb?.path, "caption" to caption,
+                            "filter" to filterName, "overlay" to overlaySummary, "sound" to soundName, "soundUrl" to soundUrl
+                        ))
+                        .build()
+                    androidx.work.WorkManager.getInstance(context).enqueue(request)
                 }
-                .onFailure { emitToast(it.message ?: "Reel publish failed.") }
-            _busy.value = false
+            }
+            if (queued.isSuccess) {
+                notifyMentions(caption)
+                bumpTask("posted")
+                onDone()
+            } else emitToast("Video upload failed.")
+        }
+    }
+
+    fun editReelCaption(reelId: String, caption: String) {
+        if (caption.isNotBlank() && !checkSafety(caption)) return
+        viewModelScope.launch {
+            feedRepo.editReelCaption(reelId, caption)
+                .onSuccess { emitToast("Caption update ho gaya.") }
+                .onFailure { emitToast("Caption update nahi hua.") }
         }
     }
 
@@ -848,6 +866,11 @@ class FiltromViewModel(
 
     fun markReelViewed(reel: ReelItem) {
         com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
+        val all = (reelsState.value as? UiState.Success)?.data.orEmpty()
+        val next = all.drop(all.indexOfFirst { it.id == reel.id } + 1).take(2)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            next.forEach { com.example.data.local.ReelCache.fetch(context, it.videoUrl) }
+        }
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
         if (reel.userId != currentUserId) bumpTask("reels")
     }

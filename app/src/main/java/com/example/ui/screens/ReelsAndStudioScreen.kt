@@ -142,7 +142,9 @@ import java.io.File
 fun ReelsScreen(
     vm: FiltromViewModel,
     onOpenProfile: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openStudio: Boolean = false,
+    onStudioOpened: () -> Unit = {}
 ) {
     val reelsState by vm.reelsState.collectAsStateWithLifecycle()
     val prefsState by vm.privatePrefsState.collectAsStateWithLifecycle()
@@ -153,6 +155,9 @@ fun ReelsScreen(
     val blocked = prefs?.blocked?.toSet() ?: emptySet()
 
     var showStudio by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openStudio) {
+        if (openStudio) { showStudio = true; onStudioOpened() }
+    }
     var studioPresetSound by remember { mutableStateOf<String?>(null) }
     var studioPresetSoundUrl by remember { mutableStateOf<String?>(null) }
     var activeCommentReel by remember { mutableStateOf<ReelItem?>(null) }
@@ -229,7 +234,8 @@ fun ReelsScreen(
                                 studioPresetSoundUrl = soundLink
                                 showStudio = true
                             },
-                            onDelete = { vm.deleteReel(reel.id) }
+                            onDelete = { vm.deleteReel(reel.id) },
+                            onEdit = { vm.editReelCaption(reel.id, it) }
                         )
                     }
                 }
@@ -377,7 +383,8 @@ private fun ReelPlayerCard(
     onShare: () -> Unit,
     onSave: () -> Unit,
     onUseSound: (String, String?) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: (String) -> Unit
 ) {
     val liked = currentUserId in reel.likes
     val isMine = reel.userId == currentUserId
@@ -456,7 +463,7 @@ private fun ReelPlayerCard(
                         runCatching { setVideoURI(Uri.parse(reel.videoUrl)) }
                         true
                     }
-                    setVideoURI(Uri.parse(reel.videoUrl))
+                    setVideoURI(com.example.data.local.ReelCache.uri(ctx, reel.videoUrl))
                 }
             },
             update = { vv ->
@@ -598,6 +605,18 @@ private fun ReelPlayerCard(
                     )
                 }
                 if (isMine) {
+                    var editing by remember { mutableStateOf(false) }
+                    var newCaption by remember(reel.id) { mutableStateOf(reel.caption) }
+                    TextButton(onClick = { newCaption = reel.caption; editing = true }) { Text("Edit") }
+                    if (editing) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { editing = false },
+                            title = { Text("Caption edit karo") },
+                            text = { androidx.compose.material3.OutlinedTextField(value = newCaption, onValueChange = { newCaption = it }) },
+                            confirmButton = { TextButton(onClick = { onEdit(newCaption); editing = false }) { Text("Save") } },
+                            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
+                        )
+                    }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reel", tint = Color.White)
                     }

@@ -1,0 +1,32 @@
+name: Neolab Site
+on:
+  push:
+    branches: [neolab-site]
+    paths: ['.github/workflows/neolab-site.yml']
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create site and deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          git clone -q https://github.com/ironman85959-sudo/ironman85959-sudo.github.io "$RUNNER_TEMP/web"
+          mkdir -p "$RUNNER_TEMP/work/public" && cd "$RUNNER_TEMP/work"
+          cp "$RUNNER_TEMP"/web/{index.html,banner.jpg,logo.png,mark.png,app-ads.txt} public/
+          echo '{"hosting":{"site":"neolab-technologies","public":"public"}}' > firebase.json
+          {
+            npx -y firebase-tools@14.0.0 hosting:sites:create neolab-technologies --project filtrom-dd311 --non-interactive || true
+            npx -y firebase-tools@14.0.0 deploy --only hosting --project filtrom-dd311 --non-interactive && echo DEPLOY_OK
+          } 2>&1 | tee "$GITHUB_WORKSPACE/site-result.txt"
+      - name: Save result
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f site-result.txt && git commit -qm "Site result" && git push -q origin HEAD:neolab-site

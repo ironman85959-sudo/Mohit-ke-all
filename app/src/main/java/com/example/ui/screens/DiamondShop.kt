@@ -58,14 +58,36 @@ internal val THEMES = listOf(
     AppTheme("gold", "Gold", 0xFFFFD66B, 0xFF120E03, SERIF, premium = true),
     AppTheme("neon", "Neon", 0xFF00F0FF, 0xFF0C0020, MONO, premium = true),
     AppTheme("royal", "Royal", 0xFFE6D4FF, 0xFF1A0736, SERIF, premium = true),
-    AppTheme("crimson", "Crimson", 0xFFFFC2C2, 0xFF210404, HAND, premium = true)
+    AppTheme("crimson", "Crimson", 0xFFFFC2C2, 0xFF210404, HAND, premium = true),
+    AppTheme("midnight", "Midnight", 0xFFC9D1FF, 0xFF0B0F2E, SANS, 60),
+    AppTheme("mango", "Mango", 0xFF7A3E00, 0xFFFFF3D6, SANS, 60),
+    AppTheme("mint", "Mint", 0xFF05604A, 0xFFE9FFF6, SANS, 60),
+    AppTheme("berry", "Berry", 0xFFFFD1F0, 0xFF2B0A33, SERIF, 70),
+    AppTheme("flame", "Flame", 0xFFFFC7A8, 0xFF2A0703, SANS, 70),
+    AppTheme("steel", "Steel", 0xFFD5E4EC, 0xFF1B2126, MONO, 70),
+    AppTheme("peacock", "Peacock", 0xFF9FF5E3, 0xFF04262A, SERIF, 80),
+    AppTheme("blush", "Blush", 0xFF8C1C4A, 0xFFFFF1F3, HAND, 80),
+    AppTheme("galaxy", "Galaxy", 0xFFE3D2FF, 0xFF140A2E, SANS, 90),
+    AppTheme("sand", "Sand", 0xFF5C4520, 0xFFFBF2DE, SERIF, 90),
+    AppTheme("aurora", "Aurora", 0xFFB6FFD9, 0xFF071B22, SANS, 100),
+    AppTheme("cherry", "Cherry", 0xFFFFD5DC, 0xFF3A0511, HAND, 100),
+    AppTheme("ocean2", "Deep Sea", 0xFFA8E4FF, 0xFF02172B, MONO, 120),
+    AppTheme("grape", "Grape", 0xFF4B1D7A, 0xFFF5ECFF, HAND, 120),
+    AppTheme("lime", "Lime", 0xFFD9FF6A, 0xFF101A02, MONO, 150),
+    AppTheme("cyber", "Cyber", 0xFFFF5CE1, 0xFF08021A, MONO, 180),
+    AppTheme("snow", "Snow", 0xFF1F3A5F, 0xFFF4F9FF, SERIF, 200),
+    AppTheme("platinum", "Platinum", 0xFFF2F5F7, 0xFF15181B, SERIF, premium = true),
+    AppTheme("phoenix", "Phoenix", 0xFFFFB347, 0xFF1C0500, HAND, premium = true),
+    AppTheme("emperor", "Emperor", 0xFFFFDF80, 0xFF1A0A24, SERIF, premium = true)
 )
 
 internal class Pack(val id: String, val label: String, val rupees: Int, val diamonds: Long)
 
 internal val PACKS = listOf(
     Pack("d50", "50 Diamonds", 19, 50), Pack("d120", "120 Diamonds", 39, 120),
-    Pack("d350", "350 Diamonds", 99, 350), Pack("premium", "👑 Premium", 49, 0)
+    Pack("d350", "350 Diamonds", 99, 350), Pack("d700", "700 Diamonds", 179, 700),
+    Pack("d1500", "1500 Diamonds", 349, 1500), Pack("d3500", "3500 Diamonds", 749, 3500),
+    Pack("d8000", "8000 Diamonds", 1499, 8000), Pack("premium", "👑 Premium", 49, 0)
 )
 
 internal data class Shop(val diamonds: Long = 0, val owned: List<String> = emptyList(), val themeId: String = "")

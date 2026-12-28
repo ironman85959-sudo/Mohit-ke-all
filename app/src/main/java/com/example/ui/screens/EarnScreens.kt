@@ -130,6 +130,12 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
         "game" -> progress.game
         "follow3" -> (me?.following?.size ?: 0) >= 3
         "profile" -> me != null && me.bio.isNotBlank() && !me.photoUrl.isNullOrBlank()
+        "reels10", "reels25", "reels50" -> progress.reels >= t.id.removePrefix("reels").toInt()
+        "follow1", "follow10", "follow25" -> (me?.following?.size ?: 0) >= t.id.removePrefix("follow").toInt()
+        "photo" -> !me?.photoUrl.isNullOrBlank()
+        "bio" -> !me?.bio.isNullOrBlank()
+        "combo" -> progress.game && progress.posted
+        "gamereel" -> progress.game && progress.reels >= 5
         "postreel" -> progress.posted
         else -> false
     }
@@ -137,6 +143,8 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
     fun have(t: TaskDef): String = when (t.id) {
         "reels5" -> "${minOf(progress.reels, 5L)}/5"
         "follow3" -> "${minOf(me?.following?.size ?: 0, 3)}/3"
+        "reels10", "reels25", "reels50" -> t.id.removePrefix("reels").toInt().let { "${minOf(progress.reels, it.toLong())}/$it" }
+        "follow1", "follow10", "follow25" -> t.id.removePrefix("follow").toInt().let { "${minOf(me?.following?.size ?: 0, it)}/$it" }
         else -> if (done(t)) "Done" else "0/1"
     }
 

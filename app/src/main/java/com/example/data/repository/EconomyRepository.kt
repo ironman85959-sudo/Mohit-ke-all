@@ -44,7 +44,17 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             TaskDef("game", "Play an arcade game", L("Play any one game today", "Aaj koi bhi ek game khelo"), 30, true),
             TaskDef("follow3", "Follow 3 people", L("Follow 3 people", "3 logon ko follow karo"), 40, false, 3),
             TaskDef("profile", "Complete your profile", L("Add both photo and bio", "Photo aur bio dono lagao"), 50, false),
-            TaskDef("postreel", "Post a reel", L("Post one reel today", "Aaj ek reel post karo"), 60, true)
+            TaskDef("postreel", "Post a reel", L("Post one reel today", "Aaj ek reel post karo"), 60, true),
+            TaskDef("reels10", "Watch 10 reels", L("Watch 10 reels", "Aaj 10 reels dekho"), 20, true, 10),
+            TaskDef("reels25", "Watch 25 reels", L("Watch 25 reels", "Aaj 25 reels dekho"), 40, true, 25),
+            TaskDef("reels50", "Watch 50 reels", L("Watch 50 reels", "Aaj 50 reels dekho"), 60, true, 50),
+            TaskDef("follow1", "Follow your first person", L("Follow your first person", "Kisi ek ko follow karo"), 10, false),
+            TaskDef("follow10", "Follow 10 people", L("Follow 10 people", "10 logon ko follow karo"), 50, false, 10),
+            TaskDef("follow25", "Follow 25 people", L("Follow 25 people", "25 logon ko follow karo"), 60, false, 25),
+            TaskDef("photo", "Add a profile photo", L("Add a profile photo", "Profile photo lagao"), 15, false),
+            TaskDef("bio", "Write your bio", L("Write your bio", "Apna bio likho"), 15, false),
+            TaskDef("combo", "Play a game and post a reel", L("Play a game and post a reel", "Aaj game khelo aur reel post karo"), 50, true),
+            TaskDef("gamereel", "Play a game and watch 5 reels", L("Play a game and watch 5 reels", "Aaj game khelo aur 5 reels dekho"), 35, true)
         )
 
         /** UTC date "2026-12-10" (rules bhi UTC me check karte hain) */

@@ -294,9 +294,10 @@ service cloud.firestore {
       return string(request.time.year()) + '-' + ecoP2(request.time.month()) + '-' + ecoP2(request.time.day());
     }
     function ecoTaskReward(t) {
-      return {'verify': 5, 'checkin': 10, 'reels5': 20, 'game': 30, 'follow3': 40, 'profile': 50, 'postreel': 60, 'video': 10}.get(t, 0);
+      return {'verify': 5, 'checkin': 10, 'reels5': 20, 'game': 30, 'follow3': 40, 'profile': 50, 'postreel': 60, 'video': 10,
+              'reels10': 20, 'reels25': 40, 'reels50': 60, 'follow1': 10, 'follow10': 50, 'follow25': 60, 'photo': 15, 'bio': 15, 'combo': 50, 'gamereel': 35}.get(t, 0);
     }
-    function ecoDailyTask(t) { return t in ['checkin', 'reels5', 'game', 'postreel', 'video']; }
+    function ecoDailyTask(t) { return t in ['checkin', 'reels5', 'game', 'postreel', 'video', 'reels10', 'reels25', 'reels50', 'combo', 'gamereel']; }
 
     function ecoPurchaseOk(uid) {
       let d = request.resource.data;
@@ -514,7 +515,7 @@ service cloud.firestore {
              && request.auth.token.email_verified == true;
     }
     function prices() {
-      return {'rose':20,'forest':20,'matrix':30,'sunset':30,'lavender':40,'ice':40,'coffee':50,'candy':50,
+      return {'rose':20,'forest':20,'matrix':30,'sunset':30,'lavender':40,'ice':40,'coffee':50,'candy':50,'midnight':60,'mango':60,'mint':60,'berry':70,'flame':70,'steel':70,'peacock':80,'blush':80,'galaxy':90,'sand':90,'aurora':100,'cherry':100,'ocean2':120,'grape':120,'lime':150,'cyber':180,'snow':200,
         'wp_ocean':15,'wp_sunset':15,'wp_mint':15,'wp_galaxy':40,'wp_candy':20,'wp_lavender':20,'wp_forest':20,'wp_sky':15,'wp_rose':25,'wp_peach':20,'wp_midnight':40,'wp_aurora':50,'wp_lava':40,'wp_gold':80,'wp_emerald':40,'wp_ruby':30,'wp_sapphire':30,'wp_coffee':25,'wp_neon':60,'wp_cyber':60,'wp_sakura':35,'wp_desert':25,'wp_storm':25,'wp_space':50,'wp_berry':35,'wp_lime':25,'wp_coral':30,'wp_ice':35,'wp_wine':30,'wp_royal':80};
     }
     match /dwallets/{uid} {
@@ -527,7 +528,7 @@ service cloud.firestore {
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['themeId'])
                     && (request.resource.data.themeId in ['', 'ocean', 'paper']
                         || request.resource.data.themeId in resource.data.get('owned', [])
-                        || (request.resource.data.themeId in ['gold','neon','royal','crimson']
+                        || (request.resource.data.themeId in ['gold','neon','royal','crimson','platinum','phoenix','emperor']
                             && get(/databases/$(db)/documents/profileStyle/$(uid)).data.premium == true));
       allow update: if request.auth != null && request.auth.uid == uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owned','diamonds'])
@@ -543,7 +544,7 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['uid','name','pack','status','at','creator'])
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.status == 'pending'
-                    && request.resource.data.pack in ['d50','d120','d350','premium','sub']
+                    && request.resource.data.pack in ['d50','d120','d350','d700','d1500','d3500','d8000','premium','sub']
                     && (request.resource.data.pack != 'sub' || request.resource.data.creator is string);
       allow update: if shopAdmin()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);

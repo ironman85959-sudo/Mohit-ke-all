@@ -68,6 +68,26 @@ private const val BANNER_BASE =
     "https://raw.githubusercontent.com/ironman85959-sudo/Mohit-ke-all/main/store-banners/"
 
 private val STARTER_PACK = listOf(
+    StoreItem(id = "pack_banner_d_nebula", type = "banner", name = "Nebula", price = 80, imageUrl = BANNER_BASE + "d_nebula.jpg"),
+    StoreItem(id = "pack_banner_d_tide", type = "banner", name = "Tide", price = 80, imageUrl = BANNER_BASE + "d_tide.jpg"),
+    StoreItem(id = "pack_banner_d_meadow", type = "banner", name = "Meadow", price = 100, imageUrl = BANNER_BASE + "d_meadow.jpg"),
+    StoreItem(id = "pack_banner_d_dune", type = "banner", name = "Dune", price = 100, imageUrl = BANNER_BASE + "d_dune.jpg"),
+    StoreItem(id = "pack_banner_d_violet_storm", type = "banner", name = "Violet Storm", price = 120, imageUrl = BANNER_BASE + "d_violet_storm.jpg"),
+    StoreItem(id = "pack_banner_d_flamingo", type = "banner", name = "Flamingo", price = 120, imageUrl = BANNER_BASE + "d_flamingo.jpg"),
+    StoreItem(id = "pack_banner_d_northern_light", type = "banner", name = "Northern Light", price = 150, imageUrl = BANNER_BASE + "d_northern_light.jpg"),
+    StoreItem(id = "pack_banner_d_volcano", type = "banner", name = "Volcano", price = 150, imageUrl = BANNER_BASE + "d_volcano.jpg"),
+    StoreItem(id = "pack_banner_d_frost", type = "banner", name = "Frost", price = 180, imageUrl = BANNER_BASE + "d_frost.jpg"),
+    StoreItem(id = "pack_banner_d_candy_cloud", type = "banner", name = "Candy Cloud", price = 180, imageUrl = BANNER_BASE + "d_candy_cloud.jpg"),
+    StoreItem(id = "pack_banner_d_onyx", type = "banner", name = "Onyx", price = 200, imageUrl = BANNER_BASE + "d_onyx.jpg"),
+    StoreItem(id = "pack_banner_d_royal_blue", type = "banner", name = "Royal Blue", price = 200, imageUrl = BANNER_BASE + "d_royal_blue.jpg"),
+    StoreItem(id = "pack_banner_d_sunset_peak", type = "banner", name = "Sunset Peak", price = 250, imageUrl = BANNER_BASE + "d_sunset_peak.jpg"),
+    StoreItem(id = "pack_banner_d_toxic", type = "banner", name = "Toxic", price = 250, imageUrl = BANNER_BASE + "d_toxic.jpg"),
+    StoreItem(id = "pack_banner_d_mystic", type = "banner", name = "Mystic", price = 300, imageUrl = BANNER_BASE + "d_mystic.jpg"),
+    StoreItem(id = "pack_banner_d_gold_rush", type = "banner", name = "Gold Rush", price = 300, imageUrl = BANNER_BASE + "d_gold_rush.jpg"),
+    StoreItem(id = "pack_banner_d_red_velvet", type = "banner", name = "Red Velvet", price = 350, imageUrl = BANNER_BASE + "d_red_velvet.jpg"),
+    StoreItem(id = "pack_banner_d_starlight", type = "banner", name = "Starlight", price = 400, imageUrl = BANNER_BASE + "d_starlight.jpg"),
+    StoreItem(id = "pack_banner_d_prism", type = "banner", name = "Prism", price = 450, imageUrl = BANNER_BASE + "d_prism.jpg"),
+    StoreItem(id = "pack_banner_d_legend", type = "banner", name = "Legend", price = 500, imageUrl = BANNER_BASE + "d_legend.jpg"),
     StoreItem(id = "pack_theme_midnight", type = "theme", name = "Midnight", price = 100, c1 = "#0F0C29", c2 = "#302B63", accent = "#FFD740", premium = true),
     StoreItem(id = "pack_theme_mango", type = "theme", name = "Mango", price = 100, c1 = "#F7971E", c2 = "#FFD200", accent = "#3A1C00", premium = true),
     StoreItem(id = "pack_theme_mint", type = "theme", name = "Mint", price = 150, c1 = "#11998E", c2 = "#38EF7D", accent = "#FFFFFF", premium = true),
@@ -489,7 +509,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         }
 
         // ===== 2. Store items =====
-        Section("🎨 Starter pack: 30 banners + 32 premium themes") {
+        Section("🎨 Starter pack: ${STARTER_PACK.count { it.type == "banner" }} banners + ${STARTER_PACK.count { it.type == "theme" }} premium themes") {
             val packScope = rememberCoroutineScope()
             val packCtx = LocalContext.current.applicationContext
             Button(onClick = {

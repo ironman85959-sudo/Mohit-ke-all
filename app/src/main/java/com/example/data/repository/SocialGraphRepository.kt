@@ -372,7 +372,76 @@ class SocialGraphRepository(
     suspend fun deleteAccountDocuments(): Result<Unit> =
         runSafe(OperationType.DELETE, "users/deleteAll") {
             val uid = requireUid()
-            // Clean up user profile & private prefs
+            var failed = 0
+            // Keep going after a failure, so one blocked document does not stop the rest
+            suspend fun attempt(block: suspend () -> Unit) {
+                try {
+                    block()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed++
+                }
+            }
+
+            suspend fun deleteAll(query: com.google.firebase.firestore.Query) = attempt {
+                query.get().await().documents.forEach { doc -> attempt { doc.reference.delete().await() } }
+            }
+
+            // Own content, with what sits under it (comments, updates) removed first
+            val children = mapOf(
+                "posts" to "comments", "reels" to "comments", "stories" to "comments",
+                "dreams" to "updates", "highlights" to null
+            )
+            for ((name, child) in children) {
+                attempt {
+                    db.collection(name).whereEqualTo("userId", uid).get().await().documents.forEach { doc ->
+                        if (child != null) {
+                            val key = if (child == "updates") "dreamId" else "parentDocId"
+                            deleteAll(doc.reference.collection(child).whereEqualTo(key, doc.id))
+                        }
+                        if (name == "stories") {
+                            deleteAll(doc.reference.collection("answers").whereEqualTo("storyOwnerId", uid))
+                        }
+                        attempt { doc.reference.delete().await() }
+                    }
+                }
+            }
+
+            // Messages this user sent, in direct chats and groups
+            for (name in listOf("chats", "groups")) {
+                attempt {
+                    db.collection(name).whereArrayContains("members", uid).get().await().documents.forEach { room ->
+                        attempt {
+                            room.reference.collection("messages").whereArrayContains("memberUids", uid)
+                                .get().await().documents
+                                .filter { it.getString("senderId") == uid }
+                                .forEach { msg -> attempt { msg.reference.delete().await() } }
+                        }
+                        if (name == "groups") {
+                            attempt {
+                                val members = room.get("members") as? List<*> ?: emptyList<Any>()
+                                if (members.size > 1) {
+                                    room.reference.update(
+                                        mapOf(
+                                            "members" to FieldValue.arrayRemove(uid),
+                                            "admins" to FieldValue.arrayRemove(uid),
+                                            "updatedAt" to FieldValue.serverTimestamp()
+                                        )
+                                    ).await()
+                                } else if (room.getString("ownerId") == uid) {
+                                    room.reference.delete().await()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            deleteAll(db.collection("notifs").whereEqualTo("toUserId", uid))
+
+            // The profile goes last, and only if everything above worked, so the user can retry
+            if (failed > 0) error("$failed items could not be deleted")
             db.collection("users").document(uid).collection("private").document("prefs").delete().await()
             db.collection("users").document(uid).delete().await()
         }

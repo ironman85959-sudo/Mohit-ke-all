@@ -31,6 +31,7 @@ import com.example.data.repository.MediaUploadRepository
 import com.example.data.repository.SocialGraphRepository
 import com.example.ui.auth.CredentialAuthHelper
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -1169,8 +1170,21 @@ class FiltromViewModel(
 
     fun deleteAccount(onDone: () -> Unit) {
         viewModelScope.launch {
+            val user = FirebaseAuth.getInstance().currentUser ?: return@launch
+            // Firebase only deletes a sign-in that is recent, so check before removing any data
+            val signedInAt = user.metadata?.lastSignInTimestamp ?: 0L
+            if (System.currentTimeMillis() - signedInAt > 4 * 60 * 1000L) {
+                emitToast("For safety, sign out, sign in again, then delete your account.")
+                return@launch
+            }
             _busy.value = true
-            socialRepo.deleteAccountDocuments()
+            if (socialRepo.deleteAccountDocuments().isFailure) {
+                _busy.value = false
+                emitToast("Some data could not be deleted. Try again or email NeolabTechnologies1@gmail.com")
+                return@launch
+            }
+            val removed = runCatching { user.delete().await() }.isSuccess
+            if (!removed) emitToast("Data deleted. Email NeolabTechnologies1@gmail.com to remove your sign-in.")
             val helper = CredentialAuthHelper(context)
             helper.signOutSafely {
                 subJob?.cancel()

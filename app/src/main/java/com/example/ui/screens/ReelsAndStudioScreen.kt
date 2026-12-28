@@ -169,7 +169,9 @@ fun ReelsScreen(
                 ErrorStateCard(state.message)
             }
             is UiState.Success -> {
-                val visibleReels = state.data.filter { it.userId !in blocked }
+                val visibleReels = com.example.util.Interests.order(
+                    "reels", state.data.filter { it.userId !in blocked }, { it.id }, { it.userId }, { it.caption }
+                )
                 if (visibleReels.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -201,7 +203,7 @@ fun ReelsScreen(
                     // Agli reels pehle se download (data saver me sirf 1)
                     val cacheCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     val localPrefs by vm.localPrefs.collectAsStateWithLifecycle()
-                    val ahead = if (localPrefs.dataSaver) 1 else 3
+                    val ahead = if (localPrefs.dataSaver) 0 else 1
                     LaunchedEffect(pagerState.currentPage, visibleReels.size) {
                         for (i in 1..ahead) {
                             val next = visibleReels.getOrNull(pagerState.currentPage + i) ?: break
@@ -230,7 +232,10 @@ fun ReelsScreen(
                             isSaved = isSaved,
                             onToggleMute = { muted = !muted },
                             onAuthorClick = { onOpenProfile(reel.userId) },
-                            onLike = { vm.toggleReelLike(reel) },
+                            onLike = {
+                                if (vm.currentUserId !in reel.likes) com.example.util.Interests.learn(reel.userId, reel.caption, 2)
+                                vm.toggleReelLike(reel)
+                            },
                             onOpenComments = {
                                 vm.watchReelComments(reel.id)
                                 activeCommentReel = reel
@@ -453,6 +458,13 @@ private fun ReelPlayerCard(
         )
     }
     val liked = currentUserId in reel.likes
+    // 5 second dekha = pasand ka ishara
+    LaunchedEffect(reel.id, isPlaying) {
+        if (isPlaying) {
+            kotlinx.coroutines.delay(5000)
+            com.example.util.Interests.learn(reel.userId, reel.caption, 1)
+        }
+    }
     val isMine = reel.userId == currentUserId
 
     // Reel ke saath uska sound (library / remix) chalao

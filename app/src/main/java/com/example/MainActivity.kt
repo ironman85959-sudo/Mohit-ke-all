@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         }
         com.example.util.AppLang.load(this)
         com.example.util.AppLock.load(this)
+        com.example.util.Interests.load(this)
         com.example.ui.components.initAds(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {

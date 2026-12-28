@@ -33,12 +33,46 @@ object AppLock {
         private set
     private var unlocked by mutableStateOf(false)
     private var leftAt = 0L
+    var chatEnabled by mutableStateOf(false)
+        private set
+    private var chatUnlocked by mutableStateOf(false)
+
+    fun setChat(c: Context, on: Boolean): Boolean {
+        if (on && !keyguard(c).isDeviceSecure) return false
+        chatEnabled = on
+        chatUnlocked = true
+        store(c).edit().putBoolean("chat", on).apply()
+        return true
+    }
+
+    /** true = chats abhi band hain (lock screen dikha di gayi). */
+    @Suppress("DEPRECATION")
+    @Composable
+    fun chatLocked(): Boolean {
+        val context = LocalContext.current
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) chatUnlocked = true
+        }
+        if (!chatEnabled || chatUnlocked || !keyguard(context).isDeviceSecure) return false
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("🔒 Chats locked", style = MaterialTheme.typography.headlineSmall)
+            Button(onClick = {
+                keyguard(context).createConfirmDeviceCredentialIntent("Chats", null)?.let { launcher.launch(it) }
+            }) { Text("Unlock") }
+        }
+        return true
+    }
 
     private fun store(c: Context) = c.getSharedPreferences("app_lock", Context.MODE_PRIVATE)
     private fun keyguard(c: Context) = c.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
 
     fun load(c: Context) {
         enabled = store(c).getBoolean("on", false)
+        chatEnabled = store(c).getBoolean("chat", false)
     }
 
     /** false = phone me screen lock hi nahi hai. */
@@ -61,6 +95,7 @@ object AppLock {
                 if (event == Lifecycle.Event.ON_STOP) leftAt = SystemClock.elapsedRealtime()
                 if (event == Lifecycle.Event.ON_START && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 60_000) {
                     unlocked = false
+                    chatUnlocked = false
                 }
             }
             owner.lifecycle.addObserver(observer)

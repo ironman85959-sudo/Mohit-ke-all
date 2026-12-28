@@ -869,6 +869,20 @@ fun SettingsScreen(
             }
         }
 
+        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("💬 Chat lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Switch(
+                    checked = com.example.util.AppLock.chatEnabled,
+                    onCheckedChange = {
+                        if (!com.example.util.AppLock.setChat(lockContext, it)) {
+                            android.widget.Toast.makeText(lockContext, "Pehle phone me screen lock lagao.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+            }
+        }
+
         // Appearance & Data
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

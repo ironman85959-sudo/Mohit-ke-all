@@ -344,6 +344,8 @@ fun HomeFeedScreen(
             }
         }
 
+        item { AnnouncementBanner() }
+
         // 3. Post Composer Card
         if (composing) item {
             Surface(
@@ -589,7 +591,7 @@ fun HomeFeedScreen(
                     }
                 } else {
                     item(key = "feed_ad") { com.example.ui.components.AdBanner() }
-                    items(visiblePosts, key = { it.id }) { post ->
+                    items(com.example.util.Interests.order("posts", visiblePosts, { it.id }, { it.userId }, { it.text }), key = { it.id }) { post ->
                         val isSaved = "post_${post.id}" in (prefs?.savedKeys ?: emptyList())
                         val isPinned = post.id in (me?.pins ?: emptyList())
                         val collabUser = post.collabUid?.let { cid -> users.firstOrNull { it.userId == cid } }
@@ -601,7 +603,10 @@ fun HomeFeedScreen(
                             isPinned = isPinned,
                             onAuthorClick = { onOpenProfile(post.userId) },
                             onHashtagClick = onOpenHashtag,
-                            onLike = { vm.togglePostLike(post) },
+                            onLike = {
+                                if (vm.currentUserId !in post.likes) com.example.util.Interests.learn(post.userId, post.text, 2)
+                                vm.togglePostLike(post)
+                            },
                             onVotePoll = { idx -> vm.votePostPoll(post, idx) },
                             onOpenComments = {
                                 vm.watchPostComments(post.id)

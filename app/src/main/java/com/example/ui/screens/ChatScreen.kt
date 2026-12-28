@@ -116,6 +116,7 @@ fun ChatScreen(
     onOpenProfile: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (com.example.util.AppLock.chatLocked()) return
     val chatsState by vm.chatsState.collectAsStateWithLifecycle()
     val groupsState by vm.groupsState.collectAsStateWithLifecycle()
     val usersState by vm.usersState.collectAsStateWithLifecycle()

@@ -1,4 +1,4 @@
-name: Neolab Site (assistant)
+name: Neolab Site (privacy fix)
 on:
   push:
     branches: [neolab-site]

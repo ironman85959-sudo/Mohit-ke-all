@@ -11,7 +11,21 @@ import com.example.util.AppLinks
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.util.CrashCatcher.install(this)
         enableEdgeToEdge()
+        // Pichla crash ho to pehle wahi dikhao, baaki app band karne wali cheez se pehle
+        val crash = com.example.util.CrashCatcher.last(this)
+        if (crash != null) {
+            setContent {
+                androidx.compose.material3.MaterialTheme {
+                    com.example.util.CrashCatcher.Report(crash) {
+                        com.example.util.CrashCatcher.clear(this)
+                        recreate()
+                    }
+                }
+            }
+            return
+        }
         com.example.util.AppLang.load(this)
         com.example.util.AppLock.load(this)
         com.example.ui.components.initAds(this)

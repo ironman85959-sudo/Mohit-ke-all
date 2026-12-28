@@ -20,8 +20,9 @@ class CallForegroundService : Service() {
         val n = CallNotifications.ongoing(this, title, "Call in progress")
         var type = 0
         if (Build.VERSION.SDK_INT >= 29) {
-            type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            if (video) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            // Jis permission ke bina Android 14+ crash karta hai, woh type mat maango
+            if (granted(this, android.Manifest.permission.RECORD_AUDIO)) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            if (video && granted(this, android.Manifest.permission.CAMERA)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             if (screen) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         }
         try {
@@ -42,7 +43,12 @@ class CallForegroundService : Service() {
         /** startForeground ho chuka hai? (screen share se pehle isi ka intezaar karte hain) */
         @Volatile var active = false
 
+        private fun granted(ctx: Context, permission: String) =
+            ContextCompat.checkSelfPermission(ctx, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
         fun start(ctx: Context, title: String, video: Boolean, screen: Boolean = false) {
+            // Sirf live dekhne wale ke paas mic permission nahi hoti: service shuru hi mat karo
+            if (!screen && !granted(ctx, android.Manifest.permission.RECORD_AUDIO)) return
             runCatching {
                 ContextCompat.startForegroundService(
                     ctx,

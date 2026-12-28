@@ -18,7 +18,7 @@ npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and con
 
 [36m[1mi [22m[39m deploying [1mhosting[22m
 [36m[1mi  hosting[neolab-technologies]:[22m[39m beginning deploy...
-[36m[1mi  hosting[neolab-technologies]:[22m[39m found 9 files in [1mpublic[22m
+[36m[1mi  hosting[neolab-technologies]:[22m[39m found 15 files in [1mpublic[22m
 [36m[1mi  hosting:[22m[39m upload complete
 [32m[1m✔  hosting[neolab-technologies]:[22m[39m file upload complete
 [36m[1mi  hosting[neolab-technologies]:[22m[39m finalizing version...

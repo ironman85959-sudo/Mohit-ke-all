@@ -281,6 +281,14 @@ private fun UpiQr(link: String) {
 
 @Composable
 private fun StoreDialog(vm: FiltromViewModel, onClose: () -> Unit) {
+    if (com.example.util.AppControl.blocked("shop")) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onClose,
+            text = { Text(com.example.util.AppControl.PAUSED) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("OK") } }
+        )
+        return
+    }
     val uid = vm.currentUserId
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()

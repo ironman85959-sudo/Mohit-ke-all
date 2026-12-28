@@ -296,6 +296,7 @@ object CallManager {
 
     /** Returns error text, ya null agar sab theek. */
     suspend fun start(kind: String, members: List<String>, gid: String, title: String): String? {
+        if (com.example.util.AppControl.blocked("calls")) return com.example.util.AppControl.PAUSED
         val me = uid ?: return "Please sign in first."
         precheck(kind)?.let { return it }
         val all = (members + me).distinct().take(12)

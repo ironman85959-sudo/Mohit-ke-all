@@ -107,7 +107,29 @@ private val STARTER_PACK = listOf(
     StoreItem(id = "pack_theme_wine", type = "theme", name = "Wine", premium = true, c1 = "#2C001E", c2 = "#772953", accent = "#FFD740"),
     StoreItem(id = "pack_theme_cosmic", type = "theme", name = "Cosmic", premium = true, c1 = "#141E30", c2 = "#6A3093", accent = "#FFD740"),
     StoreItem(id = "pack_theme_bronze", type = "theme", name = "Bronze", premium = true, c1 = "#2B1B0E", c2 = "#8C5A2B", accent = "#FFD740"),
-    StoreItem(id = "pack_theme_electric", type = "theme", name = "Electric", premium = true, c1 = "#001A66", c2 = "#0072FF", accent = "#FFD740")
+    StoreItem(id = "pack_theme_electric", type = "theme", name = "Electric", premium = true, c1 = "#001A66", c2 = "#0072FF", accent = "#FFD740"),
+    StoreItem(id = "pack_coin_glacier", type = "banner", name = "Glacier", price = 600, imageUrl = BANNER_BASE + "glacier.jpg"),
+    StoreItem(id = "pack_coin_magma", type = "banner", name = "Magma", price = 650, imageUrl = BANNER_BASE + "magma.jpg"),
+    StoreItem(id = "pack_coin_orchid", type = "banner", name = "Orchid", price = 700, imageUrl = BANNER_BASE + "orchid.jpg"),
+    StoreItem(id = "pack_coin_jungle", type = "banner", name = "Jungle", price = 750, imageUrl = BANNER_BASE + "jungle.jpg"),
+    StoreItem(id = "pack_coin_dusk", type = "banner", name = "Dusk", price = 800, imageUrl = BANNER_BASE + "dusk.jpg"),
+    StoreItem(id = "pack_coin_cobalt", type = "banner", name = "Cobalt", price = 850, imageUrl = BANNER_BASE + "cobalt.jpg"),
+    StoreItem(id = "pack_coin_honey", type = "banner", name = "Honey", price = 900, imageUrl = BANNER_BASE + "honey.jpg"),
+    StoreItem(id = "pack_coin_plum", type = "banner", name = "Plum", price = 950, imageUrl = BANNER_BASE + "plum.jpg"),
+    StoreItem(id = "pack_coin_reef", type = "banner", name = "Reef", price = 1000, imageUrl = BANNER_BASE + "reef.jpg"),
+    StoreItem(id = "pack_coin_crimson", type = "banner", name = "Crimson", price = 1050, imageUrl = BANNER_BASE + "crimson.jpg"),
+    StoreItem(id = "pack_theme_topaz2", type = "theme", name = "Topaz", premium = true, c1 = "#7C2D12", c2 = "#F59E0B", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_indigo2", type = "theme", name = "Indigo", premium = true, c1 = "#1E1B4B", c2 = "#4F46E5", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_teal2", type = "theme", name = "Teal", premium = true, c1 = "#042F2E", c2 = "#0D9488", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_mulberry2", type = "theme", name = "Mulberry", premium = true, c1 = "#4A044E", c2 = "#C026D3", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_graphite2", type = "theme", name = "Graphite", premium = true, c1 = "#111827", c2 = "#4B5563", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_sunburst2", type = "theme", name = "Sunburst", premium = true, c1 = "#9A3412", c2 = "#FACC15", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_navy2", type = "theme", name = "Navy", premium = true, c1 = "#020617", c2 = "#1D4ED8", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_moss2", type = "theme", name = "Moss", premium = true, c1 = "#1A2E05", c2 = "#4D7C0F", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_flamingo2", type = "theme", name = "Flamingo", premium = true, c1 = "#831843", c2 = "#FB7185", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_lagoon2", type = "theme", name = "Lagoon", premium = true, c1 = "#083344", c2 = "#06B6D4", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_ember2", type = "theme", name = "Ember", premium = true, c1 = "#450A0A", c2 = "#EA580C", accent = "#FFE082"),
+    StoreItem(id = "pack_theme_violet2", type = "theme", name = "Violet", premium = true, c1 = "#2E1065", c2 = "#8B5CF6", accent = "#FFE082")
 )
 
 /** "#RRGGBB" -> Color (galat ho to fallback). */
@@ -136,6 +158,14 @@ fun CoinStoreButton(vm: FiltromViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () -> Unit) {
+    if (com.example.util.AppControl.blocked("shop")) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss,
+            text = { Text(com.example.util.AppControl.PAUSED) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("OK") } }
+        )
+        return
+    }
     val uid = vm.currentUserId
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -459,7 +489,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         }
 
         // ===== 2. Store items =====
-        Section("🎨 Starter pack: 20 banners + 20 premium themes") {
+        Section("🎨 Starter pack: 30 banners + 32 premium themes") {
             val packScope = rememberCoroutineScope()
             val packCtx = LocalContext.current.applicationContext
             Button(onClick = {

@@ -33,6 +33,7 @@ private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
 /** Debug build me hamesha Google ka test ad, taaki account safe rahe. */
 @Composable
 fun AdBanner(modifier: Modifier = Modifier) {
+    if (com.example.util.AppControl.isOn("ads")) return
     var blocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (blocked) {
         androidx.compose.material3.Text(

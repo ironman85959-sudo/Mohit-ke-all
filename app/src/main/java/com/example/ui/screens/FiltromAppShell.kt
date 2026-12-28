@@ -135,10 +135,12 @@ fun FiltromRootApp() {
                         factory = FiltromViewModel.Factory(uid, context)
                     )
                     ShopTheme(uid) {
-                        FiltromMainScaffold(
-                            vm = vm,
-                            onSignedOut = { currentUid = auth.currentUser?.uid }
-                        )
+                        com.example.util.AppControl.Gate(vm.isAdmin()) {
+                            FiltromMainScaffold(
+                                vm = vm,
+                                onSignedOut = { currentUid = auth.currentUser?.uid }
+                            )
+                        }
                     }
                 }
             }

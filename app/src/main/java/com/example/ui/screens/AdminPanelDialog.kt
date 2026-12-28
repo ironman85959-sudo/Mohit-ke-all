@@ -88,7 +88,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce").forEach { t ->
+                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control").forEach { t ->
                         val label = when {
                             t == "Payments" && payPending > 0 -> "Payments 🔔$payPending"
                             t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
@@ -253,6 +253,8 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     "Stats" -> AdminStats(Modifier.weight(1f).fillMaxWidth())
 
                     "Announce" -> AdminAnnounce(Modifier.weight(1f).fillMaxWidth())
+
+                    "Control" -> com.example.util.AppControl.AdminSwitches(Modifier.weight(1f).fillMaxWidth())
 
                     "Economy" -> {
                         AdminEconomyCard(vm = vm, modifier = Modifier.weight(1f).fillMaxWidth())

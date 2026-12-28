@@ -130,6 +130,7 @@ object LiveManager {
         screenData: Intent? = null,
         withCam: Boolean = true
     ): String? {
+        if (com.example.util.AppControl.blocked("live")) return com.example.util.AppControl.PAUSED
         val me = uid ?: return "Please sign in first."
         if (busy || CallManager.busy) return "Finish your current call or live first."
         if (FirebaseAuth.getInstance().currentUser?.isEmailVerified != true) return "Verify your email first."

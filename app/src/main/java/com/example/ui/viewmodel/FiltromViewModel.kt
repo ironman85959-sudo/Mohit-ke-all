@@ -604,6 +604,7 @@ class FiltromViewModel(
         collabUid: String?,
         onDone: () -> Unit
     ) {
+        if (com.example.util.AppControl.blocked("posts")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() && imageUris.isEmpty() && pollOptions.size < 2) {
             emitToast("Write something, add photos, or add a poll.")
@@ -650,6 +651,7 @@ class FiltromViewModel(
     }
 
     fun addPostComment(post: PostItem, text: String, replyToId: String?) {
+        if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -718,6 +720,7 @@ class FiltromViewModel(
         askQuestion: String?,
         onDone: () -> Unit
     ) {
+        if (com.example.util.AppControl.blocked("stories")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         viewModelScope.launch {
             _busy.value = true
@@ -779,6 +782,7 @@ class FiltromViewModel(
     }
 
     fun addStoryComment(storyId: String, text: String) {
+        if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -830,6 +834,7 @@ class FiltromViewModel(
         onQueued: () -> Unit,
         onError: () -> Unit
     ) {
+        if (com.example.util.AppControl.blocked("reels")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile()
         val text = "$caption $description"
         if (me == null || (text.isNotBlank() && !checkSafety(text))) {
@@ -887,6 +892,7 @@ class FiltromViewModel(
     }
 
     fun addReelToStory(reel: ReelItem) {
+        if (com.example.util.AppControl.blocked("stories")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         // private account ki reel kisi aur ki story se sabko na dikhe
         val owner = allUsers().firstOrNull { it.userId == reel.userId }
@@ -914,6 +920,7 @@ class FiltromViewModel(
     }
 
     fun addReelComment(reel: ReelItem, text: String) {
+        if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -1012,6 +1019,7 @@ class FiltromViewModel(
     // --- CHATS & GROUPS ---
 
     fun forwardDirectMessage(peerUid: String, msg: DirectMessage) {
+        if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (msg.viewOnce) { emitToast("View-once photo can't be forwarded."); return }
         viewModelScope.launch {
@@ -1041,6 +1049,7 @@ class FiltromViewModel(
         replyToText: String? = null,
         ttlSeconds: Int = 0
     ) {
+        if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() && photoUri == null && sharedRef == null) return
         if (text.isNotBlank() && !checkChatSafety(text)) return
@@ -1065,6 +1074,7 @@ class FiltromViewModel(
     }
 
     fun sendVoiceMessage(peerUid: String, audioFile: File, durationSec: Int, ttlSeconds: Int = 0) {
+        if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         viewModelScope.launch {
             _busy.value = true
@@ -1129,6 +1139,7 @@ class FiltromViewModel(
         replyToAuthor: String? = null,
         replyToText: String? = null
     ) {
+        if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
         if (text.isBlank() && photoUri == null) return
         if (text.isNotBlank() && !checkChatSafety(text)) return

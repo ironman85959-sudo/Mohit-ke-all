@@ -44,8 +44,12 @@ def main():
     cld = (os.environ['CLD_KEY'], os.environ['CLD_SECRET'])
     supa = {'apikey': os.environ['SUPA_KEY'], 'Authorization': 'Bearer ' + os.environ['SUPA_KEY']}
     print('mode:', 'LIVE' if live else 'TEST (kuch delete nahi hoga)')
-    print('cloudinary key check:', requests.get(f'https://api.cloudinary.com/v1_1/{CLOUD}/ping', auth=cld, timeout=30).status_code)
-    print('supabase key check:', requests.get(SUPA + '/storage/v1/bucket', headers=supa, timeout=30).status_code)
+    a = requests.get(f'https://api.cloudinary.com/v1_1/{CLOUD}/ping', auth=cld, timeout=30).status_code
+    b = requests.get(SUPA + '/storage/v1/bucket', headers=supa, timeout=30).status_code
+    print(f'::notice::cloudinary={a} supabase={b}')
+    if a != 200 or b != 200:
+        print(f'::error::storage key check fail: cloudinary={a} supabase={b}')
+        raise SystemExit(1)
 
     manual = os.environ.get('TARGET_UID', '').strip()
     uids = [manual] if manual else [d.id for d in db.collection('deletionRequests').limit(20).stream()]

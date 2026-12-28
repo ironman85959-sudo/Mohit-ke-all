@@ -1,0 +1,26 @@
+name: Delete Accounts
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      uid:
+        description: 'Sirf ek user (khali = sab requests)'
+        required: false
+concurrency: delete-accounts
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q firebase-admin==6.6.0 requests==2.32.3
+      - run: python tools/delete_accounts.py
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CLD_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLD_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SUPA_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TARGET_UID: ${{ inputs.uid }}
+          DELETE_LIVE: ${{ vars.DELETE_LIVE }}

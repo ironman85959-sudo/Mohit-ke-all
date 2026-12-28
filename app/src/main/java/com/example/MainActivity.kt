@@ -32,8 +32,10 @@ class MainActivity : ComponentActivity() {
         com.example.ui.components.initAds(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
-            com.example.util.AppLock.Gate {
-                com.example.ui.auth.AgeGate { FiltromRootApp() }
+            com.example.ui.intro.IntroGate {
+                com.example.util.AppLock.Gate {
+                    com.example.ui.auth.AgeGate { FiltromRootApp() }
+                }
             }
         }
     }

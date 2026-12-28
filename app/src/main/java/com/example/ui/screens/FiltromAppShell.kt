@@ -440,6 +440,9 @@ private fun FiltromMainScaffold(
                                 },
                                 onOpenStoryEditor = { showStoryEditor = true },
                                 onOpenStoryViewer = { list -> viewerStories = list },
+                                onOpenStudio = { showUploadStudio = true },
+                                onOpenGames = { showGames = true },
+                                onOpenDreams = { selectedTab = 2 },
                                 modifier = contentModifier
                             )
                             1 -> ReelsScreen(

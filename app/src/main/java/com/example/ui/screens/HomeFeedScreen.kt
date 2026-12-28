@@ -114,7 +114,10 @@ fun HomeFeedScreen(
     onOpenStoryViewer: (List<StoryItem>) -> Unit,
     modifier: Modifier = Modifier,
     openComposer: Boolean = false,
-    onComposerOpened: () -> Unit = {}
+    onComposerOpened: () -> Unit = {},
+    onOpenStudio: () -> Unit = {},
+    onOpenGames: () -> Unit = {},
+    onOpenDreams: () -> Unit = {}
 ) {
     val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -125,7 +128,7 @@ fun HomeFeedScreen(
         if (openComposer) {
             composing = true
             kotlinx.coroutines.delay(100)
-            feedListState.scrollToItem(2)
+            feedListState.scrollToItem(3)
             kotlinx.coroutines.delay(250)
             runCatching { composerFocus.requestFocus() }
             onComposerOpened()
@@ -184,6 +187,8 @@ fun HomeFeedScreen(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item { com.example.ui.intro.HomeHub(onOpenStudio, onOpenGames, onOpenDreams) }
+
         // 1. 24h Notes Strip
         item {
             val activeNotes = users.filter {

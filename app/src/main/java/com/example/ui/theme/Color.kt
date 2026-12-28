@@ -3,24 +3,24 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Filtrom Light Palette
-val FiltromLightBg = Color(0xFFEEF1F7)
+val FiltromLightBg = Color(0xFFF6F4FF)
 val FiltromLightSurface = Color(0xFFFFFFFF)
 val FiltromLightSurfaceAlt = Color(0xFFF6F8FC)
-val FiltromLightInk = Color(0xFF1B2340)
+val FiltromLightInk = Color(0xFF17123A)
 val FiltromLightMuted = Color(0xFF6A7391)
-val FiltromLightPrimary = Color(0xFF3B4CCA)
-val FiltromLightPrimaryContainer = Color(0xFFE3E7FF)
+val FiltromLightPrimary = Color(0xFF6D28D9)
+val FiltromLightPrimaryContainer = Color(0xFFEDE4FF)
 val FiltromLightBorder = Color(0xFFDDE2EE)
 
 // Filtrom Dark Palette
-val FiltromDarkBg = Color(0xFF12162A)
-val FiltromDarkSurface = Color(0xFF1C2140)
-val FiltromDarkSurfaceAlt = Color(0xFF23294D)
+val FiltromDarkBg = Color(0xFF0B0A1A)
+val FiltromDarkSurface = Color(0xFF16142D)
+val FiltromDarkSurfaceAlt = Color(0xFF201D3D)
 val FiltromDarkInk = Color(0xFFECEFFA)
 val FiltromDarkMuted = Color(0xFF9AA3C7)
-val FiltromDarkPrimary = Color(0xFF8F9BFF)
-val FiltromDarkPrimaryContainer = Color(0xFF28326E)
-val FiltromDarkBorder = Color(0xFF2C335A)
+val FiltromDarkPrimary = Color(0xFFB794FF)
+val FiltromDarkPrimaryContainer = Color(0xFF3B2680)
+val FiltromDarkBorder = Color(0xFF322C5C)
 
 // Brand Accents
 val FiltromAmber = Color(0xFFF5A524)

@@ -44,7 +44,15 @@ object ReelCache {
     fun player(context: Context): ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(source(context)))
         .setLoadControl(
-            DefaultLoadControl.Builder().setBufferDurationsMs(2_500, 30_000, 500, 1_000).build()
+            DefaultLoadControl.Builder().apply {
+                if (LowRam.isLow(context)) {
+                    setBufferDurationsMs(2_000, 8_000, 500, 1_000)
+                    setTargetBufferBytes(8 * 1024 * 1024)
+                    setPrioritizeTimeOverSizeThresholds(false)
+                } else {
+                    setBufferDurationsMs(2_500, 30_000, 500, 1_000)
+                }
+            }.build()
         )
         .build()
 

@@ -123,6 +123,32 @@ fun AvatarBadge(
     }
 }
 
+/** data: URL wali photos ek baar decode hoti hain aur 1080px se badi nahi banti (RAM bachane ke liye). */
+private val dataImages = object : android.util.LruCache<String, android.graphics.Bitmap>(
+    (Runtime.getRuntime().maxMemory() / 16).toInt()
+) {
+    override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
+}
+
+private fun decodeDataImage(model: String): androidx.compose.ui.graphics.ImageBitmap? {
+    dataImages.get(model)?.let { return it.asImageBitmap() }
+    return try {
+        val bytes = Base64.decode(model.substringAfter("base64,", ""), Base64.DEFAULT)
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        var sample = 1
+        while (maxOf(options.outWidth, options.outHeight) / sample > 1080) sample *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sample
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.also { dataImages.put(model, it) }?.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        dataImages.evictAll()
+        null
+    }
+}
+
 @Composable
 fun FiltromNetworkOrDataImage(
     model: String,
@@ -131,15 +157,7 @@ fun FiltromNetworkOrDataImage(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     if (model.startsWith("data:image")) {
-        val bitmap = remember(model) {
-            try {
-                val base64Part = model.substringAfter("base64,", "")
-                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            } catch (_: Exception) {
-                null
-            }
-        }
+        val bitmap = remember(model) { decodeDataImage(model) }
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,

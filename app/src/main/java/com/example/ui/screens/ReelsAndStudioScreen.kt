@@ -203,7 +203,8 @@ fun ReelsScreen(
                     // Agli reels pehle se download (data saver me sirf 1)
                     val cacheCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     val localPrefs by vm.localPrefs.collectAsStateWithLifecycle()
-                    val ahead = if (localPrefs.dataSaver) 0 else 1
+                    val lowRam = androidx.compose.runtime.remember { com.example.util.LowRam.isLow(cacheCtx) }
+                    val ahead = if (localPrefs.dataSaver || lowRam) 0 else 1
                     LaunchedEffect(pagerState.currentPage, visibleReels.size) {
                         for (i in 1..ahead) {
                             val next = visibleReels.getOrNull(pagerState.currentPage + i) ?: break
@@ -213,7 +214,8 @@ fun ReelsScreen(
                     VerticalPager(
                         state = pagerState,
                         // aas-paas wali reel pehle se taiyar
-                        beyondViewportPageCount = 1,
+                        // kam RAM par sirf dikh rahi reel ka player
+                        beyondViewportPageCount = if (lowRam) 0 else 1,
                         modifier = Modifier.fillMaxSize()
                     ) { pageIdx ->
                         val reel = visibleReels[pageIdx]

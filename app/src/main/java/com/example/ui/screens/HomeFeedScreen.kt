@@ -1118,13 +1118,18 @@ fun PostCard(
                             .clip(RoundedCornerShape(16.dp))
                     ) { idx ->
                         val url = post.imageUrls[idx]
-                        FiltromNetworkOrDataImage(
-                            model = url,
-                            contentDescription = "Post photo ${idx + 1}",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable { onPreviewImage(url) }
-                        )
+                        com.example.util.DoubleTapLikeBox(
+                            liked = liked,
+                            onLike = onLike,
+                            onTap = { onPreviewImage(url) },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            FiltromNetworkOrDataImage(
+                                model = url,
+                                contentDescription = "Post photo ${idx + 1}",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                     if (post.imageUrls.size > 1) {
                         Surface(

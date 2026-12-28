@@ -13,10 +13,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.example.util.AppLang.load(this)
+        com.example.util.AppLock.load(this)
         com.example.ui.components.initAds(this)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
-            com.example.ui.auth.AgeGate { FiltromRootApp() }
+            com.example.util.AppLock.Gate {
+                com.example.ui.auth.AgeGate { FiltromRootApp() }
+            }
         }
     }
 

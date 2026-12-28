@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     if (!vm.isAdmin()) {
-        Text("Sirf admin ke liye.", modifier = modifier)
+        Text(L("Admins only.", "Sirf admin ke liye."), modifier = modifier)
         return
     }
     val scope = rememberCoroutineScope()
@@ -54,8 +55,8 @@ fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("App update", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Is phone ki app ka versionCode: ${AppUpdater.currentVersionCode()}. " +
-                "Jis versionCode ko yahan likhoge wo isse bada ho to sabko update dikhega.",
+            L("versionCode of the app on this phone: ${AppUpdater.currentVersionCode()}. ", "Is phone ki app ka versionCode: ${AppUpdater.currentVersionCode()}. ") +
+                L("Everyone below the versionCode you enter here will see the update.", "Jis versionCode ko yahan likhoge wo isse bada ho to sabko update dikhega."),
             style = MaterialTheme.typography.bodySmall
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -76,7 +77,7 @@ fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         )
         OutlinedTextField(
             value = notes, onValueChange = { notes = it.take(300) },
-            label = { Text("Kya naya hai") }, modifier = Modifier.fillMaxWidth()
+            label = { Text(L("What's new", "Kya naya hai")) }, modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = sha, onValueChange = { sha = it.trim().take(64) },
@@ -84,7 +85,7 @@ fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Switch(checked = force, onCheckedChange = { force = it })
-            Text("Zabardasti update (Baad me button nahi)")
+            Text(L("Forced update (no Later button)", "Zabardasti update (Baad me button nahi)"))
         }
         Button(
             enabled = !busy && code.isNotBlank() && name.isNotBlank() && AppUpdater.isAllowedUrl(url.trim()),
@@ -93,8 +94,8 @@ fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 scope.launch {
                     runCatching {
                         AppUpdater.save(UpdateInfo(code.toInt(), name, url, notes, force, sha))
-                    }.onSuccess { vm.emitToast("Update publish ho gaya.") }
-                        .onFailure { vm.emitToast(it.message ?: "Save nahi hua.") }
+                    }.onSuccess { vm.emitToast(L("Update published.", "Update publish ho gaya.")) }
+                        .onFailure { vm.emitToast(it.message ?: L("Could not save.", "Save nahi hua.")) }
                     busy = false
                 }
             },
@@ -102,7 +103,7 @@ fun AdminUpdateCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         ) { Text(if (busy) "Please wait…" else "Publish update") }
         if (!AppUpdater.isAllowedUrl(url.trim())) {
             Text(
-                "Link ${AppUpdater.ALLOWED_PREFIX} se shuru hona chahiye.",
+                L("The link must start with ${AppUpdater.ALLOWED_PREFIX}.", "Link ${AppUpdater.ALLOWED_PREFIX} se shuru hona chahiye."),
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall
             )
         }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -174,7 +175,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Banners", "Themes", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
+                    listOf("Banners", "Themes", "Wallpapers", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t) })
                     }
                 }
@@ -182,8 +183,9 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
 
                 when (tab) {
                     "Earn" -> EarnTab(eco = eco, vm = vm, uid = uid, modifier = Modifier.weight(1f))
+                    "Wallpapers" -> com.example.util.ChatWallpaper.Grid(Modifier.weight(1f).fillMaxWidth())
                     "Diamonds" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Diamonds kharido aur app themes yahan se lo.")
+                        Text(L("Buy diamonds and get app themes here.", "Diamonds kharido aur app themes yahan se lo."))
                         StoreButton(vm)
                     }
                     "Promote" -> PromoteTab(eco = eco, vm = vm, uid = uid, wallet = wallet, modifier = Modifier.weight(1f))
@@ -191,7 +193,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                         val type = if (tab == "Banners") "banner" else "theme"
                         val list = storeItems.filter { it.type == type && it.active }
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (list.isEmpty()) item { Text("Abhi koi item nahi hai. Admin jaldi naye add karega.") }
+                            if (list.isEmpty()) item { Text(L("No items yet. The admin will add some soon.", "Abhi koi item nahi hai. Admin jaldi naye add karega.")) }
                             items(list, key = { it.id }) { it2 ->
                                 val equipped = (if (type == "banner") style.bannerId else style.themeId) == it2.id
                                 StoreItemCard(
@@ -202,7 +204,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                                     onBuy = {
                                         scope.launch {
                                             val e = eco.buy(uid, it2.id)
-                                            toast(e ?: "Mil gaya! Ab Equip karo.")
+                                            toast(e ?: L("Got it! Now tap Equip.", "Mil gaya! Ab Equip karo."))
                                         }
                                     },
                                     onEquip = { on ->
@@ -219,7 +221,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
 
                     "Coupon" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Coupon code daalo aur coins pao.")
+                            Text(L("Enter a coupon code to get coins.", "Coupon code daalo aur coins pao."))
                             OutlinedTextField(
                                 value = code, onValueChange = { code = it.take(24) },
                                 label = { Text("Coupon code") }, singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -309,14 +311,14 @@ private fun LeaderboardTab(
     val cur = if (gameList.any { it.first == game }) game else (gameList.firstOrNull()?.first ?: game)
     val top = rows.filter { it.game == cur }.sortedByDescending { it.score }.take(20)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Is mahine ka top ($m) · mahine ke top player ko ${EconomyRepository.MONTHLY_REWARD} coins + special badge!")
+        Text(L("This month's top ($m) · the top player of the month gets ${EconomyRepository.MONTHLY_REWARD} coins + a special badge!", "Is mahine ka top ($m) · mahine ke top player ko ${EconomyRepository.MONTHLY_REWARD} coins + special badge!"))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             gameList.forEach { (id, label) ->
                 FilterChip(selected = cur == id, onClick = { onGame(id) }, label = { Text(label) })
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (top.isEmpty()) item { Text("Abhi koi score nahi. Arcade khelo aur pehle bano!") }
+            if (top.isEmpty()) item { Text(L("No scores yet. Play in the Arcade and be the first!", "Abhi koi score nahi. Arcade khelo aur pehle bano!")) }
             items(top.size) { i ->
                 val r = top[i]
                 Surface(shape = RoundedCornerShape(12.dp), tonalElevation = if (r.uid == uid) 4.dp else 1.dp, modifier = Modifier.fillMaxWidth()) {
@@ -345,7 +347,6 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val eco = remember { EconomyRepository() }
     val storeItems by remember { eco.observeStore() }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val coupons by remember { eco.observeCoupons() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val usersState by vm.usersState.collectAsStateWithLifecycle()
     val users = (usersState as? UiState.Success)?.data.orEmpty()
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
@@ -372,10 +373,6 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { pickedUri = it }
 
     // ---- coupon ----
-    var cCode by remember { mutableStateOf("") }
-    var cCoins by remember { mutableStateOf("") }
-    var cMax by remember { mutableStateOf("") }
-    var cDays by remember { mutableStateOf("0") }
 
     // ---- monthly ----
     var monthOffset by remember { mutableStateOf(0) }
@@ -393,7 +390,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         Section("🎁 Gift (coins / diamonds / item / premium / badge)") {
             OutlinedTextField(
                 value = q, onValueChange = { q = it; target = null },
-                label = { Text("User ka naam search karo") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text(L("Search by user name", "User ka naam search karo")) }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             if (target == null && q.isNotBlank()) {
                 users.filter { it.name.lowercase().contains(q.trim().lowercase()) }.take(5).forEach { u ->
@@ -410,14 +407,14 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 )
                 Button(onClick = {
                     val n = amount.toLongOrNull()
-                    if (n == null || n == 0L) { toast("Sahi amount daalo."); return@Button }
+                    if (n == null || n == 0L) { toast(L("Enter a valid amount.", "Sahi amount daalo.")); return@Button }
                     scope.launch { toast(eco.adminEditWallet(t.id, coinsDelta = n) ?: "Done: ${n} coins → @${t.name}") }
                 }) { Text("Gift coins") }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DiamondIcon(16.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text("Abhi: ${diamondBalance(t.id)} diamonds")
+                    Text(L("Now: ${diamondBalance(t.id)} diamonds", "Abhi: ${diamondBalance(t.id)} diamonds"))
                 }
                 OutlinedTextField(
                     value = gems, onValueChange = { gems = it.filter { c -> c.isDigit() }.take(9) },
@@ -425,7 +422,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Diamonds do" to 1L, "Diamonds kaato" to -1L).forEach { (label, sign) ->
+                    listOf(L("Give diamonds", "Diamonds do") to 1L, "Diamonds kaato" to -1L).forEach { (label, sign) ->
                         Button(enabled = (gems.toLongOrNull() ?: 0L) > 0L, onClick = {
                             val n = gems.toLongOrNull() ?: return@Button
                             gems = ""
@@ -444,7 +441,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     }
                 }
                 Button(enabled = giftItemId.isNotBlank(), onClick = {
-                    scope.launch { toast(eco.adminEditWallet(t.id, addItem = giftItemId) ?: "Item gift ho gaya.") }
+                    scope.launch { toast(eco.adminEditWallet(t.id, addItem = giftItemId) ?: L("Item gifted.", "Item gift ho gaya.")) }
                 }) { Text("Gift selected item") }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -456,7 +453,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     label = { Text("Special badge text (jaise 🔥 Legend)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 Button(enabled = badge.isNotBlank(), onClick = {
-                    scope.launch { toast(eco.adminEditStyle(t.id, badge = badge.trim()) ?: "Badge de diya."); badge = "" }
+                    scope.launch { toast(eco.adminEditStyle(t.id, badge = badge.trim()) ?: L("Badge given.", "Badge de diya.")); badge = "" }
                 }) { Text("Give badge") }
             }
         }
@@ -473,11 +470,11 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                         error = repo.adminSaveItem(item)
                         if (error != null) break
                     }
-                    Toast.makeText(packCtx, error ?: "Starter pack add ho gaya", Toast.LENGTH_LONG).show()
+                    Toast.makeText(packCtx, error ?: L("Starter pack added", "Starter pack add ho gaya"), Toast.LENGTH_LONG).show()
                 }
-            }) { Text("Starter pack add karo") }
+            }) { Text(L("Add starter pack", "Starter pack add karo")) }
         }
-        Section("🛍 Store: naya banner / theme") {
+        Section(L("🛍 Store: new banner / theme", "🛍 Store: naya banner / theme")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = newType == "banner", onClick = { newType = "banner" }, label = { Text("Banner") })
                 FilterChip(selected = newType == "theme", onClick = { newType = "theme" }, label = { Text("Theme") })
@@ -490,11 +487,11 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = newPremium, onCheckedChange = { newPremium = it })
-                Text("👑 Premium only (khareed nahi sakte)")
+                Text(L("👑 Premium only (cannot be bought)", "👑 Premium only (khareed nahi sakte)"))
             }
             if (newType == "banner") {
                 OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Text(if (pickedUri == null) "Banner image chuno" else "Image chuni ✔ (badalne ke liye dobara tap)")
+                    Text(if (pickedUri == null) L("Choose banner image", "Banner image chuno") else L("Image selected ✔ (tap again to change)", "Image chuni ✔ (badalne ke liye dobara tap)"))
                 }
                 pickedUri?.let {
                     AsyncImage(
@@ -503,7 +500,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     )
                 }
             } else {
-                Text("Theme ke colors (dark rakho, text safed dikhega)", style = MaterialTheme.typography.bodySmall)
+                Text(L("Theme colors (keep them dark, text will be white)", "Theme ke colors (dark rakho, text safed dikhega)"), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(value = newC1, onValueChange = { newC1 = it.take(9) }, label = { Text("Start") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = newC2, onValueChange = { newC2 = it.take(9) }, label = { Text("End") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -517,9 +514,9 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             }
             Button(enabled = !saving, onClick = {
                 val price = newPrice.toLongOrNull() ?: 0L
-                if (newName.isBlank()) { toast("Name daalo."); return@Button }
-                if (!newPremium && price <= 0L) { toast("Price daalo (ya Premium only karo)."); return@Button }
-                if (newType == "banner" && pickedUri == null) { toast("Banner image chuno."); return@Button }
+                if (newName.isBlank()) { toast(L("Enter a name.", "Name daalo.")); return@Button }
+                if (!newPremium && price <= 0L) { toast(L("Enter a price (or choose Premium only).", "Price daalo (ya Premium only karo).")); return@Button }
+                if (newType == "banner" && pickedUri == null) { toast(L("Choose a banner image.", "Banner image chuno.")); return@Button }
                 saving = true
                 scope.launch {
                     var url = ""
@@ -534,7 +531,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                             c1 = newC1, c2 = newC2, accent = newAccent, premium = newPremium
                         )
                     )
-                    toast(err ?: "Store me add ho gaya ✔")
+                    toast(err ?: L("Added to the store ✔", "Store me add ho gaya ✔"))
                     if (err == null) { newName = ""; newPrice = ""; pickedUri = null; newPremium = false }
                     saving = false
                 }
@@ -564,7 +561,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             var p by remember(item.id) { mutableStateOf(item.price.toString()) }
             AlertDialog(
                 onDismissRequest = { priceTarget = null },
-                title = { Text("${item.name} ka naya price") },
+                title = { Text(L("New price of ${item.name}", "${item.name} ka naya price")) },
                 text = {
                     OutlinedTextField(
                         value = p, onValueChange = { p = it.filter { c -> c.isDigit() }.take(9) },
@@ -576,52 +573,11 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     TextButton(enabled = (p.toLongOrNull() ?: 0L) > 0L, onClick = {
                         val n = p.toLongOrNull() ?: return@TextButton
                         priceTarget = null
-                        scope.launch { toast(eco.adminSetItemPrice(item.id, n) ?: "Price badal gaya.") }
+                        scope.launch { toast(eco.adminSetItemPrice(item.id, n) ?: L("Price changed.", "Price badal gaya.")) }
                     }) { Text("Save") }
                 },
                 dismissButton = { TextButton(onClick = { priceTarget = null }) { Text("Cancel") } }
             )
-        }
-
-        // ===== 3. Coupons =====
-        Section("🎟 Coupon codes") {
-            OutlinedTextField(value = cCode, onValueChange = { cCode = it.uppercase().take(24) }, label = { Text("Code (jaise DIWALI500)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = cCoins, onValueChange = { cCoins = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Coins") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = cMax, onValueChange = { cMax = it.filter { c -> c.isDigit() }.take(7) }, label = { Text("Max users") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = cDays, onValueChange = { cDays = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Days (0=forever)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                )
-            }
-            Button(onClick = {
-                scope.launch {
-                    val err = eco.adminSaveCoupon(cCode, cCoins.toLongOrNull() ?: 0L, cMax.toLongOrNull() ?: 0L, cDays.toIntOrNull() ?: 0)
-                    toast(err ?: "Coupon ban gaya ✔")
-                    if (err == null) { cCode = ""; cCoins = ""; cMax = "" }
-                }
-            }) { Text("Create coupon") }
-            coupons.forEach { c ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.code, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${c.coins} coins · ${c.used}/${c.maxUses} used" +
-                                (if (c.expiresAt > 0) " · till " + java.text.DateFormat.getDateInstance().format(java.util.Date(c.expiresAt)) else "") +
-                                if (!c.active) " · OFF" else "",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminSetCouponActive(c.code, !c.active) } } }) { Text(if (c.active) "Off" else "On") }
-                    TextButton(onClick = { scope.launch { runCatching { eco.adminDeleteCoupon(c.code) } } }) { Text("Delete") }
-                }
-            }
         }
 
         // ===== 4. Monthly leaderboard reward =====
@@ -636,7 +592,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 }
             }
             Text("Month: $monthKey", style = MaterialTheme.typography.bodySmall)
-            if (top.isEmpty()) Text("Is mahine is game me koi score nahi.")
+            if (top.isEmpty()) Text(L("No score in this game this month.", "Is mahine is game me koi score nahi."))
             top.forEachIndexed { i, r -> Text("${i + 1}. ${r.name} — ${r.score}") }
             Button(enabled = top.isNotEmpty(), onClick = { confirmAward = top.first() }) { Text("Award #1 player") }
         }
@@ -647,11 +603,11 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { confirmAward = null },
             title = { Text("Award ${w.name}?") },
-            text = { Text("${w.name} (${w.score}) ko ${EconomyRepository.MONTHLY_REWARD} coins + \"Top $label · $monthKey\" badge milega. Ye ek mahine+game ke liye sirf ek baar hota hai.") },
+            text = { Text(L("${w.name} (${w.score}) will get ${EconomyRepository.MONTHLY_REWARD} coins + the \"Top $label · $monthKey\" badge. This happens only once per month and game.", "${w.name} (${w.score}) ko ${EconomyRepository.MONTHLY_REWARD} coins + \"Top $label · $monthKey\" badge milega. Ye ek mahine+game ke liye sirf ek baar hota hai.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmAward = null
-                    scope.launch { toast(eco.adminAwardMonthly(monthKey, curGame, label, w) ?: "Reward de diya 🏆") }
+                    scope.launch { toast(eco.adminAwardMonthly(monthKey, curGame, label, w) ?: L("Reward given 🏆", "Reward de diya 🏆")) }
                 }) { Text("Award") }
             },
             dismissButton = { TextButton(onClick = { confirmAward = null }) { Text("Cancel") } }

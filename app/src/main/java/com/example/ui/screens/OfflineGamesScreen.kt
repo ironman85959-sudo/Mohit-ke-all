@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import androidx.activity.compose.BackHandler
 import android.annotation.SuppressLint
 import android.view.ViewGroup
@@ -131,7 +132,7 @@ fun OfflineGamesScreen(
         }
 
         when {
-            active == null -> Text("Abhi koi game on nahi hai.")
+            active == null -> Text(L("No games are on right now.", "Abhi koi game on nahi hai."))
             active.id == "flappy" -> FlappyBirdGame(bestScore = localPrefs.flappyBest, onScoreFinal = vm::saveFlappyScore)
             active.id == "snake" -> SnakeGame(bestScore = localPrefs.snakeBest, onScoreFinal = vm::saveSnakeScore)
             active.id == "jet" -> FighterJetGame(bestScore = localPrefs.jetBest, onScoreFinal = vm::saveJetScore)
@@ -164,11 +165,11 @@ private fun HtmlGame(repo: GamesRepository, game: ArcadeGame, onScore: (Int) -> 
         // Network atak jaye to spinner hamesha na ghoome
         val result = withTimeoutOrNull(20_000L) { repo.loadHtml(game) }
         if (result == null) {
-            error = "Time out. Internet check karke Retry dabao."
+            error = L("Timed out. Check your internet and tap Retry.", "Time out. Internet check karke Retry dabao.")
         } else {
             result
                 .onSuccess { html = it }
-                .onFailure { error = it.message ?: "Game load nahi hui." }
+                .onFailure { error = it.message ?: L("Game did not load.", "Game load nahi hui.") }
         }
     }
 
@@ -211,7 +212,7 @@ private fun HtmlGame(repo: GamesRepository, game: ArcadeGame, onScore: (Int) -> 
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    "Game download nahi hui. Internet on karke ek baar kholo, uske baad ye offline chalegi.",
+                    L("Game did not download. Open it once with internet on, then it works offline.", "Game download nahi hui. Internet on karke ek baar kholo, uske baad ye offline chalegi."),
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )

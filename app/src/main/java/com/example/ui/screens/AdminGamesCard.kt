@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,7 +51,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     if (!vm.isAdmin()) {
-        Text("Sirf admin ke liye.", modifier = modifier)
+        Text(L("Admins only.", "Sirf admin ke liye."), modifier = modifier)
         return
     }
 
@@ -73,9 +74,9 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         val m = e.message.orEmpty()
         vm.emitToast(
             if (m.contains("PERMISSION_DENIED", true)) {
-                "Firestore rules me games aur gameFiles ka admin write allow karo."
+                L("Allow admin write for games and gameFiles in Firestore rules.", "Firestore rules me games aur gameFiles ka admin write allow karo.")
             } else {
-                m.ifBlank { "Kuch galat hua." }
+                m.ifBlank { L("Something went wrong.", "Kuch galat hua.") }
             }
         )
     }
@@ -107,7 +108,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         scope.launch {
             val read = readFile(uri)
             if (read == null || read.second == "BIG") {
-                vm.emitToast(if (read == null) "File padh nahi payi." else "File 900 KB se badi hai.")
+                vm.emitToast(if (read == null) L("Could not read the file.", "File padh nahi payi.") else L("The file is larger than 900 KB.", "File 900 KB se badi hai."))
                 return@launch
             }
             val (html, fname) = read
@@ -120,7 +121,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 pickedHtml = html
                 pickedLabel = "$fname · ${html.toByteArray(Charsets.UTF_8).size / 1024} KB"
             } else {
-                doAction("${target.name} update ho gayi (v${target.version + 1}).") { repo.updateHtml(target, html) }
+                doAction(L("${target.name} updated (v${target.version + 1}).", "${target.name} update ho gayi (v${target.version + 1}).")) { repo.updateHtml(target, html) }
             }
         }
     }
@@ -128,8 +129,8 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Arcade games", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
-            "4 built-in games ka code app me hai: on/off, naam aur order badal sakte ho. " +
-                "Naye games HTML file se add karo (ek hi file, 900 KB tak, internet ke bina chalni chahiye).",
+            L("The code for 4 built-in games is in the app: you can turn them on/off and change name and order. ", "4 built-in games ka code app me hai: on/off, naam aur order badal sakte ho. ") +
+                L("Add new games from an HTML file (single file, up to 900 KB, must work offline).", "Naye games HTML file se add karo (ek hi file, 900 KB tak, internet ke bina chalni chahiye)."),
             style = MaterialTheme.typography.bodySmall
         )
 
@@ -155,7 +156,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                             onClick = {
                                 val l = games.toMutableList()
                                 val t = l[idx]; l[idx] = l[idx - 1]; l[idx - 1] = t
-                                doAction("Order badal gaya.") { repo.saveOrder(l) }
+                                doAction(L("Order changed.", "Order badal gaya.")) { repo.saveOrder(l) }
                             }
                         ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up") }
                         IconButton(
@@ -163,7 +164,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                             onClick = {
                                 val l = games.toMutableList()
                                 val t = l[idx]; l[idx] = l[idx + 1]; l[idx + 1] = t
-                                doAction("Order badal gaya.") { repo.saveOrder(l) }
+                                doAction(L("Order changed.", "Order badal gaya.")) { repo.saveOrder(l) }
                             }
                         ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down") }
                     }
@@ -186,7 +187,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
 
         Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Naya HTML game add karo", fontWeight = FontWeight.Bold)
+                Text(L("Add a new HTML game", "Naya HTML game add karo"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = newEmoji, onValueChange = { newEmoji = it.take(4) },
@@ -204,14 +205,14 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                         filePicker.launch(arrayOf("*/*"))
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (pickedHtml == null) "HTML file chuno" else "File: $pickedLabel") }
+                ) { Text(if (pickedHtml == null) L("Choose HTML file", "HTML file chuno") else "File: $pickedLabel") }
                 Button(
                     enabled = !working && newName.isNotBlank() && pickedHtml != null,
                     onClick = {
                         val html = pickedHtml ?: return@Button
                         val order = (games.maxOfOrNull { it.order } ?: 3) + 1
                         val name = newName
-                        doAction("$name add ho gaya.") {
+                        doAction(L("$name added.", "$name add ho gaya.")) {
                             repo.addHtmlGame(name, newEmoji, html, order)
                             newName = ""
                             pickedHtml = null
@@ -241,7 +242,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     enabled = n.isNotBlank(),
                     onClick = {
                         renameTarget = null
-                        doAction("Naam badal gaya.") { repo.rename(g, n, e) }
+                        doAction(L("Name changed.", "Naam badal gaya.")) { repo.rename(g, n, e) }
                     }
                 ) { Text("Save") }
             },
@@ -253,11 +254,11 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text("Remove ${g.name}?") },
-            text = { Text("Ye game sabke app se hat jayegi. Wapas laane ke liye HTML file dobara upload karni padegi.") },
+            text = { Text(L("This game will be removed from everyone's app. To bring it back you must upload the HTML file again.", "Ye game sabke app se hat jayegi. Wapas laane ke liye HTML file dobara upload karni padegi.")) },
             confirmButton = {
                 TextButton(onClick = {
                     removeTarget = null
-                    doAction("${g.name} hata di.") { repo.remove(g) }
+                    doAction(L("${g.name} removed.", "${g.name} hata di.")) { repo.remove(g) }
                 }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("Cancel") } }

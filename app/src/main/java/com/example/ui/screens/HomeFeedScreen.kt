@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -111,8 +112,25 @@ fun HomeFeedScreen(
     onOpenHashtag: (String) -> Unit,
     onOpenStoryEditor: () -> Unit,
     onOpenStoryViewer: (List<StoryItem>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openComposer: Boolean = false,
+    onComposerOpened: () -> Unit = {}
 ) {
+    val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Post box sirf tab dikhta hai jab + se "New post" chuna ho
+    var composing by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = composing) { composing = false }
+    androidx.compose.runtime.LaunchedEffect(openComposer) {
+        if (openComposer) {
+            composing = true
+            kotlinx.coroutines.delay(100)
+            feedListState.scrollToItem(2)
+            kotlinx.coroutines.delay(250)
+            runCatching { composerFocus.requestFocus() }
+            onComposerOpened()
+        }
+    }
     val meState by vm.currentUserState.collectAsStateWithLifecycle()
     val prefsState by vm.privatePrefsState.collectAsStateWithLifecycle()
     val usersState by vm.usersState.collectAsStateWithLifecycle()
@@ -136,7 +154,11 @@ fun HomeFeedScreen(
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
 
     // Post composer state
-    var composerText by remember { mutableStateOf("") }
+    val draftPrefs = androidx.compose.ui.platform.LocalContext.current
+        .getSharedPreferences("post_draft", android.content.Context.MODE_PRIVATE)
+    val draftKey = "text_" + vm.currentUserId
+    var composerText by remember { mutableStateOf(draftPrefs.getString(draftKey, "") ?: "") }
+    androidx.compose.runtime.SideEffect { draftPrefs.edit().putString(draftKey, composerText).apply() }
     val selectedPhotoUris = remember { mutableStateListOf<Uri>() }
     var showPollBuilder by remember { mutableStateOf(false) }
     val pollOptions = remember { mutableStateListOf("", "") }
@@ -157,6 +179,7 @@ fun HomeFeedScreen(
     val nowMs = System.currentTimeMillis()
 
     LazyColumn(
+        state = feedListState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -302,6 +325,7 @@ fun HomeFeedScreen(
                             .clickable { onOpenStoryViewer(ownerStories) }
                     ) {
                         AvatarBadge(
+                            userId = first.userId,
                             name = first.authorName,
                             colorHex = first.authorColor,
                             photoUrl = first.authorPhoto,
@@ -321,7 +345,7 @@ fun HomeFeedScreen(
         }
 
         // 3. Post Composer Card
-        item {
+        if (composing) item {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -338,6 +362,7 @@ fun HomeFeedScreen(
                         placeholder = { Text(stringResource(R.string.post_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(composerFocus)
                             .testTag("post_composer_input"),
                         maxLines = 4,
                         shape = RoundedCornerShape(14.dp)
@@ -497,6 +522,7 @@ fun HomeFeedScreen(
                                     pollOptions.addAll(listOf("", ""))
                                     scheduleMinutes = null
                                     collabUid = null
+                                    composing = false
                                 }
                             },
                             enabled = !busy,
@@ -707,7 +733,7 @@ fun HomeFeedScreen(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp)
+                            AvatarBadge(c.authorName, c.authorColor, null, size = 28.dp, userId = c.userId)
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("@${c.authorName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -956,7 +982,7 @@ fun PostCard(
                         .weight(1f)
                         .clickable(onClick = onAuthorClick)
                 ) {
-                    AvatarBadge(post.authorName, post.authorColor, post.authorPhoto, size = 40.dp)
+                    AvatarBadge(post.authorName, post.authorColor, post.authorPhoto, size = 40.dp, userId = post.userId)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(

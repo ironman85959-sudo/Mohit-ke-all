@@ -1,10 +1,9 @@
 package com.example.data.repository
 
+import com.example.util.L
 import com.example.data.model.CouponItem
 import com.example.data.model.PromoPlan
 import com.example.data.model.Promotion
-import com.example.data.model.RedeemOffer
-import com.example.data.model.RedeemRequest
 import com.example.data.model.TaskDef
 import com.example.data.model.TaskProgress
 import com.example.data.model.ProfileStyle
@@ -37,14 +36,15 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         const val MONTHLY_REWARD = 5000L
         val GAMES = listOf("flappy" to "Flappy", "snake" to "Snake", "jet" to "Fighter Jet")
 
-        val TASKS = listOf(
-            TaskDef("verify", "Verify your email", "Email verify karo", 5, false),
-            TaskDef("checkin", "Daily check-in", "Roz ek baar claim karo", 10, true),
-            TaskDef("reels5", "Watch 5 reels", "Aaj 5 reels dekho", 20, true, 5),
-            TaskDef("game", "Play an arcade game", "Aaj koi bhi ek game khelo", 30, true),
-            TaskDef("follow3", "Follow 3 people", "3 logon ko follow karo", 40, false, 3),
-            TaskDef("profile", "Complete your profile", "Photo aur bio dono lagao", 50, false),
-            TaskDef("postreel", "Post a reel", "Aaj ek reel post karo", 60, true)
+        val TASKS: List<TaskDef> get() = listOf(
+            TaskDef("verify", "Verify your email", L("Verify your email", "Email verify karo"), 5, false),
+            TaskDef("video", "Watch a video ad", L("Watch a full video and get coins", "Poora video dekho aur coins pao"), 10, true),
+            TaskDef("checkin", "Daily check-in", L("Claim once a day", "Roz ek baar claim karo"), 10, true),
+            TaskDef("reels5", "Watch 5 reels", L("Watch 5 reels today", "Aaj 5 reels dekho"), 20, true, 5),
+            TaskDef("game", "Play an arcade game", L("Play any one game today", "Aaj koi bhi ek game khelo"), 30, true),
+            TaskDef("follow3", "Follow 3 people", L("Follow 3 people", "3 logon ko follow karo"), 40, false, 3),
+            TaskDef("profile", "Complete your profile", L("Add both photo and bio", "Photo aur bio dono lagao"), 50, false),
+            TaskDef("postreel", "Post a reel", L("Post one reel today", "Aaj ek reel post karo"), 60, true)
         )
 
         /** UTC date "2026-12-10" (rules bhi UTC me check karte hain) */
@@ -157,11 +157,11 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val owned = strList(w.get("owned"))
             if (itemId in owned) return@Function "You already own this."
             // Banner sirf diamonds se milta hai
-            if (s.getString("type") == "theme") return@Function "Themes coins se nahi milti."
+            if (s.getString("type") == "theme") return@Function L("Themes cannot be bought with coins.", "Themes coins se nahi milti.")
             if ((s.getString("type") ?: "banner") == "banner" && !itemId.startsWith("pack_coin_")) {
                 val dRef = db.collection("dwallets").document(uid)
                 val have = tx.get(dRef).getLong("diamonds") ?: 0L
-                if (have < price) return@Function "${price - have} diamonds aur chahiye."
+                if (have < price) return@Function L("You need ${price - have} more diamonds.", "${price - have} diamonds aur chahiye.")
                 tx.update(dRef, mapOf("diamonds" to have - price, "lastBanner" to itemId))
                 tx.update(wRef, mapOf("owned" to (owned + itemId), "updatedAt" to FieldValue.serverTimestamp()))
                 return@Function null
@@ -278,7 +278,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             tx.set(ref, mapOf("diamonds" to v), SetOptions.merge())
             v
         }).await()
-        "Ho gaya. Naya balance: $now diamonds"
+        L("Done. New balance: $now diamonds", "Ho gaya. Naya balance: $now diamonds")
     } catch (e: Exception) {
         e.message ?: "Failed."
     }
@@ -336,8 +336,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
 
     suspend fun adminSaveCoupon(codeRaw: String, coins: Long, maxUses: Long, validDays: Int): String? {
         val code = codeRaw.trim().uppercase().filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(24)
-        if (code.length < 3) return "Code kam se kam 3 characters ka rakho."
-        if (coins <= 0L || maxUses <= 0L) return "Coins aur max uses 1 se zyada hone chahiye."
+        if (code.length < 3) return L("The code must be at least 3 characters.", "Code kam se kam 3 characters ka rakho.")
+        if (coins <= 0L || maxUses <= 0L) return L("Coins and max uses must be at least 1.", "Coins aur max uses 1 se zyada hone chahiye.")
         return try {
             val exp = if (validDays > 0) System.currentTimeMillis() + validDays * 86_400_000L else 0L
             db.collection("coupons").document(code).set(
@@ -371,7 +371,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
                 val rs = tx.get(rRef)
                 val ws = tx.get(wRef)
                 val ss = tx.get(sRef)
-                if (rs.exists()) { err = "Is mahine ka reward pehle hi de diya gaya hai."; return@Function null }
+                if (rs.exists()) { err = L("This month's reward has already been given.", "Is mahine ka reward pehle hi de diya gaya hai."); return@Function null }
                 tx.set(
                     rRef,
                     hashMapOf<String, Any>(
@@ -467,7 +467,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val wRef = db.collection("wallets").document(uid)
             val c = tx.get(cRef)
             val w = tx.get(wRef)
-            if (c.exists()) return@Function "Ye reward pehle hi le chuke ho."
+            if (c.exists()) return@Function L("You already claimed this reward.", "Ye reward pehle hi le chuke ho.")
             tx.set(
                 cRef,
                 mapOf("uid" to uid, "task" to t.id, "period" to period, "reward" to t.reward, "at" to FieldValue.serverTimestamp())
@@ -484,146 +484,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         err
     } catch (e: Exception) {
-        e.message ?: "Claim nahi ho paya."
-    }
-
-    // =====================================================================
-    //  REDEEM (coins -> Rs redeem code)
-    // =====================================================================
-    fun observeOffers(): Flow<List<RedeemOffer>> =
-        db.collection("redeemOffers").snapshots()
-            .map { sn ->
-                sn.documents.map { d ->
-                    RedeemOffer(
-                        d.id, d.getLong("rupees") ?: 0L, d.getLong("coins") ?: 0L, d.getString("label") ?: "",
-                        d.getLong("expiresAt") ?: 0L, d.getBoolean("active") ?: true
-                    )
-                }.sortedBy { it.rupees }
-            }
-            .catch { emit(emptyList()) }
-
-    private fun reqOf(d: DocumentSnapshot) = RedeemRequest(
-        d.id, d.getString("uid") ?: "", d.getString("name") ?: "", d.getString("offerId") ?: "",
-        d.getLong("rupees") ?: 0L, d.getLong("coins") ?: 0L, d.getString("status") ?: "pending",
-        d.getString("code") ?: "", d.getTimestamp("createdAt")?.toDate()?.time ?: 0L
-    )
-
-    fun observeMyRequests(uid: String): Flow<List<RedeemRequest>> =
-        db.collection("redeemRequests").whereEqualTo("uid", uid).snapshots()
-            .map { sn -> sn.documents.map { reqOf(it) }.sortedByDescending { it.createdAt } }
-            .catch { emit(emptyList()) }
-
-    /** Admin: saari requests (naye pehle). */
-    fun observeAllRequests(): Flow<List<RedeemRequest>> =
-        db.collection("redeemRequests").snapshots()
-            .map { sn -> sn.documents.map { reqOf(it) }.sortedByDescending { it.createdAt }.take(100) }
-            .catch { emit(emptyList()) }
-
-    suspend fun requestRedeem(uid: String, name: String, offerId: String): String? = try {
-        ensureWallet(uid)
-        val rRef = db.collection("redeemRequests").document()
-        val err = db.runTransaction(Transaction.Function<String?> { tx ->
-            val o = tx.get(db.collection("redeemOffers").document(offerId))
-            val wRef = db.collection("wallets").document(uid)
-            val w = tx.get(wRef)
-            if (!o.exists() || o.getBoolean("active") != true) return@Function "Ye offer abhi available nahi hai."
-            val exp = o.getLong("expiresAt") ?: 0L
-            if (exp != 0L && exp < System.currentTimeMillis()) return@Function "Ye offer khatam ho gaya."
-            val cost = o.getLong("coins") ?: 0L
-            val have = w.getLong("coins") ?: 0L
-            if (have < cost) return@Function "Aur ${cost - have} coins chahiye."
-            tx.set(
-                rRef,
-                mapOf(
-                    "uid" to uid, "name" to name.take(30), "offerId" to offerId,
-                    "rupees" to (o.getLong("rupees") ?: 0L), "coins" to cost,
-                    "status" to "pending", "code" to "", "createdAt" to FieldValue.serverTimestamp()
-                )
-            )
-            tx.update(
-                wRef,
-                mapOf("coins" to have - cost, "lastRedeem" to rRef.id, "updatedAt" to FieldValue.serverTimestamp())
-            )
-            null
-        }).await()
-        err
-    } catch (e: Exception) {
-        e.message ?: "Redeem nahi ho paya."
-    }
-
-    suspend fun adminSaveOffer(rupees: Long, coins: Long, label: String, validDays: Int): String? {
-        if (rupees <= 0L || coins <= 0L) return "Rupees aur coins daalo."
-        return try {
-            val exp = if (validDays > 0) System.currentTimeMillis() + validDays * 86_400_000L else 0L
-            db.collection("redeemOffers").document().set(
-                hashMapOf<String, Any>(
-                    "rupees" to rupees, "coins" to coins, "label" to label.trim().take(40),
-                    "expiresAt" to exp, "active" to true, "createdAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            null
-        } catch (e: Exception) {
-            e.message ?: "Failed."
-        }
-    }
-
-    /** 1400 coins = Rs10; har multiply par 100/200.. coins ka discount. */
-    suspend fun adminSeedOffers(): String? {
-        val tiers = listOf(10L to 1400L, 20L to 2700L, 30L to 4000L, 40L to 5300L, 50L to 6600L)
-        for ((r, c) in tiers) {
-            val e = adminSaveOffer(r, c, "Rs $r redeem code", 0)
-            if (e != null) return e
-        }
-        return null
-    }
-
-    suspend fun adminSetOfferActive(id: String, on: Boolean) {
-        db.collection("redeemOffers").document(id).update("active", on).await()
-    }
-
-    suspend fun adminDeleteOffer(id: String) {
-        db.collection("redeemOffers").document(id).delete().await()
-    }
-
-    suspend fun adminSendCode(reqId: String, code: String): String? {
-        if (code.isBlank()) return "Redeem code paste karo."
-        return try {
-            db.collection("redeemRequests").document(reqId).update(
-                mapOf("status" to "sent", "code" to code.trim().take(200), "sentAt" to FieldValue.serverTimestamp())
-            ).await()
-            null
-        } catch (e: Exception) {
-            e.message ?: "Failed."
-        }
-    }
-
-    /** Reject + coins wapas. */
-    suspend fun adminRejectRequest(reqId: String): String? {
-        var err: String? = null
-        return try {
-            db.runTransaction(Transaction.Function<Any?> { tx ->
-                val rRef = db.collection("redeemRequests").document(reqId)
-                val r = tx.get(rRef)
-                if (r.getString("status") != "pending") { err = "Ye request pending nahi hai."; return@Function null }
-                val uid = r.getString("uid") ?: ""
-                val wRef = db.collection("wallets").document(uid)
-                val w = tx.get(wRef)
-                tx.update(rRef, mapOf("status" to "rejected"))
-                tx.set(
-                    wRef,
-                    hashMapOf<String, Any>(
-                        "coins" to (w.getLong("coins") ?: 0L) + (r.getLong("coins") ?: 0L),
-                        "owned" to strList(w.get("owned")),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                null
-            }).await()
-            err
-        } catch (e: Exception) {
-            e.message ?: "Failed."
-        }
+        e.message ?: L("Could not claim.", "Claim nahi ho paya.")
     }
 
     // =====================================================================
@@ -667,13 +528,13 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val pl = tx.get(db.collection("promoPlans").document(plan.id))
             val wRef = db.collection("wallets").document(uid)
             val w = tx.get(wRef)
-            if (!pl.exists() || pl.getBoolean("active") != true) return@Function "Ye plan abhi available nahi hai."
+            if (!pl.exists() || pl.getBoolean("active") != true) return@Function L("This plan is not available right now.", "Ye plan abhi available nahi hai.")
             val exp = pl.getLong("expiresAt") ?: 0L
-            if (exp != 0L && exp < System.currentTimeMillis()) return@Function "Ye offer khatam ho gaya."
+            if (exp != 0L && exp < System.currentTimeMillis()) return@Function L("This offer has ended.", "Ye offer khatam ho gaya.")
             val cost = pl.getLong("coins") ?: 0L
             val days = pl.getLong("days") ?: 1L
             val have = w.getLong("coins") ?: 0L
-            if (have < cost) return@Function "Aur ${cost - have} coins chahiye."
+            if (have < cost) return@Function L("You need ${cost - have} more coins.", "Aur ${cost - have} coins chahiye.")
             val now = System.currentTimeMillis()
             tx.set(
                 pRef,
@@ -690,11 +551,11 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         err
     } catch (e: Exception) {
-        e.message ?: "Promote nahi ho paya."
+        e.message ?: L("Could not promote.", "Promote nahi ho paya.")
     }
 
     suspend fun adminSavePlan(name: String, coins: Long, days: Long, validDays: Int): String? {
-        if (name.isBlank() || coins <= 0L || days <= 0L) return "Name, coins aur days daalo."
+        if (name.isBlank() || coins <= 0L || days <= 0L) return L("Enter name, coins and days.", "Name, coins aur days daalo.")
         return try {
             val exp = if (validDays > 0) System.currentTimeMillis() + validDays * 86_400_000L else 0L
             db.collection("promoPlans").document().set(

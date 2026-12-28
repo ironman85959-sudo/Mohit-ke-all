@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.util.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,13 +48,13 @@ fun UpdateGate() {
 
     AlertDialog(
         onDismissRequest = { if (!i.force && !downloading) dismissed = true },
-        title = { Text("Naya update: v${i.versionName}") },
+        title = { Text(L("New update: v${i.versionName}", "Naya update: v${i.versionName}")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (i.notes.isNotBlank()) Text(i.notes, style = MaterialTheme.typography.bodyMedium)
                 if (downloading) {
                     LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text("Download ho raha hai… $progress%", style = MaterialTheme.typography.bodySmall)
+                    Text(L("Downloading… $progress%", "Download ho raha hai… $progress%"), style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -67,9 +68,9 @@ fun UpdateGate() {
                     if (f != null) {
                         AppUpdater.install(context, f)
                     } else if (!AppUpdater.isAllowedUrl(i.apkUrl)) {
-                        error = "Update link allowed nahi hai."
+                        error = L("This update link is not allowed.", "Update link allowed nahi hai.")
                     } else if (!AppUpdater.canInstall(context)) {
-                        error = "Settings me 'Install unknown apps' allow karo, phir wapas aake Update dabao."
+                        error = L("Allow 'Install unknown apps' in Settings, then come back and tap Update.", "Settings me 'Install unknown apps' allow karo, phir wapas aake Update dabao.")
                         AppUpdater.openInstallPermissionSettings(context)
                     } else {
                         progress = 0
@@ -82,7 +83,7 @@ fun UpdateGate() {
                                 }
                                 .onFailure {
                                     progress = -1
-                                    error = it.message ?: "Update fail hua."
+                                    error = it.message ?: L("Update failed.", "Update fail hua.")
                                 }
                         }
                     }
@@ -90,7 +91,7 @@ fun UpdateGate() {
             ) { Text(if (ready != null) "Install" else "Update") }
         },
         dismissButton = {
-            if (!i.force) TextButton(enabled = !downloading, onClick = { dismissed = true }) { Text("Baad me") }
+            if (!i.force) TextButton(enabled = !downloading, onClick = { dismissed = true }) { Text(L("Later", "Baad me")) }
         }
     )
 }

@@ -196,6 +196,20 @@ fun ExploreScreen(
             }
         }
 
+        val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
+        val birthdays = myFriends.filter { it.birthday == today && it.userId !in blocked }
+        if (cleanQuery.isEmpty() && birthdays.isNotEmpty()) {
+            items(birthdays, key = { "bday_" + it.userId }) { u ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(u.userId) }
+                ) {
+                    Text("🎂 " + u.name + " · " + tr("Birthday today!"), modifier = Modifier.padding(14.dp))
+                }
+            }
+        }
+
         if (cleanQuery.isEmpty() && suggestions.isNotEmpty()) {
             item {
                 Text(tr("People you may know"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -331,7 +345,7 @@ fun ExploreScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AvatarBadge(p.authorName, p.authorColor, p.authorPhoto, size = 28.dp)
+                        AvatarBadge(p.authorName, p.authorColor, p.authorPhoto, size = 28.dp, userId = p.userId)
                         Text("@${p.authorName}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         Text(FiltromUtils.formatTimeAgo(p.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -445,7 +459,7 @@ private fun NotifRowCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                AvatarBadge(notif.fromName, notif.fromColor, null, size = 38.dp)
+                AvatarBadge(notif.fromName, notif.fromColor, null, size = 38.dp, userId = notif.fromUserId)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "@${notif.fromName} $label",

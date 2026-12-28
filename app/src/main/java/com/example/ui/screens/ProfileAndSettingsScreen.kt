@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import com.example.util.AppLang
 import com.example.util.tr
 import androidx.compose.animation.core.animateFloat
@@ -398,6 +399,7 @@ fun ProfileScreen(
                     } else {
                         val following = vm.isFollowingUser(profile)
                         val requested = vm.currentUserId in profile.requested
+                        GiftButton(profile.userId)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { vm.toggleFollow(profile) },
@@ -564,7 +566,20 @@ fun ProfileScreen(
                         prefs?.folders?.get(selectedFolderFilter) ?: emptyList()
                     }
                     val savedPosts = allPosts.filter { "post_${it.id}" in keys }
-                    if (savedPosts.isEmpty()) {
+                    val savedReels = allReels.filter { "reel_${it.id}" in keys }
+                    items(savedReels.size) { i ->
+                        val r = savedReels[i]
+                        val opener = androidx.compose.ui.platform.LocalUriHandler.current
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { opener.openUri(r.videoUrl) }, modifier = Modifier.weight(1f)) {
+                                Text("Reel by ${r.authorName}: ${r.caption.take(40)}")
+                            }
+                            IconButton(onClick = { vm.toggleSaveItem("reel_${r.id}") }) {
+                                Icon(Icons.Rounded.Bookmark, contentDescription = "Unsave")
+                            }
+                        }
+                    }
+                    if (savedPosts.isEmpty() && savedReels.isEmpty()) {
                         item {
                             EmptyStateCard(Icons.Rounded.Bookmark, "Nothing saved here", "Bookmark posts or reels to organize them into folders.")
                         }
@@ -602,6 +617,17 @@ fun ProfileScreen(
         var bioInput by remember(me.bio) { mutableStateOf(me.bio) }
         var privateInput by remember(me.privateProfile) { mutableStateOf(me.privateProfile) }
         var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+        // Screen par DD-MM, database me MM-DD
+        var birthdayInput by remember(me.birthday) {
+            mutableStateOf(me.birthday.split("-").reversed().joinToString("-"))
+        }
+        val birthdayMatch = Regex("(\\d{1,2})-(\\d{1,2})").matchEntire(birthdayInput.trim())
+        val birthdayValue = birthdayMatch?.let {
+            val day = it.groupValues[1].toInt()
+            val month = it.groupValues[2].toInt()
+            val maxDay = listOf(31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31).getOrNull(month - 1) ?: 0
+            if (day in 1..maxDay) String.format(java.util.Locale.US, "%02d-%02d", month, day) else null
+        } ?: if (birthdayInput.isBlank()) "" else null
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) pickedPhotoUri = uri
         }
@@ -618,6 +644,13 @@ fun ProfileScreen(
                     }
                     OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(tr("Username")) }, singleLine = true)
                     OutlinedTextField(value = bioInput, onValueChange = { bioInput = it }, label = { Text(tr("Bio")) }, maxLines = 3)
+                    OutlinedTextField(
+                        value = birthdayInput,
+                        onValueChange = { birthdayInput = it.take(5) },
+                        label = { Text(tr("Birthday (DD-MM)")) },
+                        isError = birthdayValue == null,
+                        singleLine = true
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -630,7 +663,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    vm.updateProfile(nameInput, bioInput, pickedPhotoUri, privateInput)
+                    vm.updateProfile(nameInput, bioInput, pickedPhotoUri, privateInput, birthdayValue)
                     showEditDialog = false
                 }) { Text(tr("Save")) }
             },
@@ -944,6 +977,64 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
         ) {
             Text(tr("Log Out"))
+        }
+
+        val statsReels by vm.reelsState.collectAsStateWithLifecycle()
+        val statsPosts by vm.postsState.collectAsStateWithLifecycle()
+        val myReels = (statsReels as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        val myPosts = (statsPosts as? UiState.Success)?.data.orEmpty().filter { it.userId == vm.currentUserId }
+        var showStats by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showStats = true }) { Text("Creator Stats") }
+        if (showStats) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showStats = false },
+                title = { Text("Creator Stats") },
+                text = {
+                    Text(
+                        "Reels: ${myReels.size}\n" +
+                            "Reel views: ${myReels.sumOf { it.views.size }}\n" +
+                            "Reel likes: ${myReels.sumOf { it.likes.size }}\n" +
+                            "Posts: ${myPosts.size}"
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } }
+            )
+        }
+        InviteButton()
+        val historyContext = androidx.compose.ui.platform.LocalContext.current
+        var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        TextButton(onClick = { showHistory = true }) { Text("Recently Watched") }
+        if (showHistory) {
+            val items = com.example.data.local.WatchHistory.list(historyContext)
+            val opener = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showHistory = false },
+                title = { Text("Recently Watched") },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        if (items.isEmpty()) item { Text(L("Nothing watched yet.", "Abhi kuch nahi dekha.")) }
+                        items(items.size) { i ->
+                            TextButton(onClick = { opener.openUri(items[i].url) }) {
+                                Text("${i + 1}. Reel by ${items[i].author}")
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } },
+                dismissButton = {
+                    TextButton(onClick = {
+                        com.example.data.local.WatchHistory.clear(historyContext)
+                        showHistory = false
+                    }) { Text("Clear") }
+                }
+            )
+        }
+        val legalLinks = androidx.compose.ui.platform.LocalUriHandler.current
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/privacy.html") }) {
+            Text("Privacy Policy")
+        }
+        TextButton(onClick = { legalLinks.openUri("https://filtrom-dd311.web.app/terms.html") }) {
+            Text("Terms & Support")
         }
 
         TextButton(

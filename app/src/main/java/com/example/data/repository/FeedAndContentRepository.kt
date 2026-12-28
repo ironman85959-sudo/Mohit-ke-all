@@ -42,6 +42,9 @@ class FeedAndContentRepository(
     private fun randomId(prefix: String): String =
         "${prefix}_${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
+    private fun photoOf(u: Map<String, Any>): String? =
+        (u["photoUrl"] as? String)?.takeIf { it.isNotBlank() } ?: (u["photo"] as? String)?.takeIf { it.isNotBlank() }
+
     // --- POSTS ---
 
     // Web app (filtrom-dd311) ke posts padhta hai: uid/img/imgs/time/poll/votes/collab/cok
@@ -85,7 +88,7 @@ class FeedAndContentRepository(
             userId = uid,
             authorName = u["name"] as? String ?: "user",
             authorColor = u["color"] as? String ?: "#3B4CCA",
-            authorPhoto = u["photo"] as? String,
+            authorPhoto = photoOf(u),
             text = d["text"] as? String ?: "",
             imageUrls = if (imgs.isNotEmpty()) imgs else listOfNotNull(one),
             pollOptions = ((d["poll"] ?: d["pollOptions"]) as? List<*>)?.filterIsInstance<String>().orEmpty(),
@@ -516,10 +519,11 @@ class FeedAndContentRepository(
             userId = uid,
             authorName = u["name"] as? String ?: (d["authorName"] as? String) ?: "user",
             authorColor = u["color"] as? String ?: (d["authorColor"] as? String) ?: "#3B4CCA",
-            authorPhoto = u["photo"] as? String ?: d["authorPhoto"] as? String,
+            authorPhoto = photoOf(u) ?: d["authorPhoto"] as? String,
             videoUrl = video,
             thumbUrl = (d["thumb"] ?: d["thumbUrl"]) as? String,
             caption = d["caption"] as? String ?: "",
+            description = d["description"] as? String ?: "",
             filterName = d["filterName"] as? String,
             overlaySummary = d["overlaySummary"] as? String,
             soundName = (snd?.get("name") as? String) ?: d["soundName"] as? String,
@@ -551,10 +555,14 @@ class FeedAndContentRepository(
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        soundUrl: String?
+        soundUrl: String?,
+        description: String = "",
+        reelId: String? = null
     ): Result<String> = runSafe(OperationType.CREATE, "reels") {
         val uid = requireUid()
-        val id = randomId("rl")
+        val id = reelId ?: randomId("rl")
+        // upload retry par wahi reel dobara na bane (likes/views reset ho jate)
+        if (reelId != null && db.collection("reels").document(id).get().await().exists()) return@runSafe id
         val payload = hashMapOf<String, Any?>(
             // web schema
             "uid" to uid,
@@ -573,6 +581,7 @@ class FeedAndContentRepository(
             "videoUrl" to videoUrl.take(2048),
             "thumbUrl" to thumbUrl?.takeIf { it.length <= 300000 },
             "caption" to caption.trim().take(500),
+            "description" to description.trim().take(2000),
             "filterName" to filterName?.take(40),
             "overlaySummary" to overlaySummary?.take(300),
             "soundName" to soundName?.take(80),
@@ -635,6 +644,17 @@ class FeedAndContentRepository(
                 )
             )
             batch.commit().await()
+        }
+
+    suspend fun updateReel(reelId: String, caption: String, description: String): Result<Unit> =
+        runSafe(OperationType.UPDATE, "reels/$reelId") {
+            db.collection("reels").document(reelId).update(
+                mapOf(
+                    "caption" to caption.trim().take(500),
+                    "description" to description.trim().take(2000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
         }
 
     suspend fun deleteReel(reelId: String): Result<Unit> =

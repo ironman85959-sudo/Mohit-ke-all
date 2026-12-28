@@ -61,23 +61,34 @@ class MediaUploadRepository(private val context: Context) {
         // Web jaisa hi: config/storage { projects, active, cld, cactive }
         runCatching {
             configRef.addSnapshotListener { d, _ ->
-                if (d == null || !d.exists()) return@addSnapshotListener
-                @Suppress("UNCHECKED_CAST")
-                val ps = (d.get("projects") as? List<Map<String, Any?>>).orEmpty().mapNotNull {
-                    val url = (it["url"] as? String)?.trimEnd('/') ?: return@mapNotNull null
-                    val key = it["key"] as? String ?: return@mapNotNull null
-                    SupaProject(it["name"] as? String ?: "Project", url, key, it["bucket"] as? String ?: "uploads")
-                }.ifEmpty { listOf(defaultSupa) }
-                @Suppress("UNCHECKED_CAST")
-                val cs = (d.get("cld") as? List<Map<String, Any?>>).orEmpty().mapNotNull {
-                    val cloud = it["cloud"] as? String ?: return@mapNotNull null
-                    CldAccount(it["name"] as? String ?: "Account", cloud, it["preset"] as? String ?: "Filtrom")
-                }.ifEmpty { listOf(defaultCld) }
-                val a = ((d.getLong("active") ?: 0L).toInt()).coerceIn(0, ps.size - 1)
-                val ca = ((d.getLong("cactive") ?: 0L).toInt()).coerceIn(0, cs.size - 1)
-                _config.value = StorageConfig(ps, a, cs, ca, d.getString("soundsUrl")?.takeIf { it.isNotBlank() })
+                if (d != null && d.exists()) applyConfig(d)
             }
         }
+    }
+
+    /** Background upload ke liye: listener ka intezaar kiye bina config lao. */
+    suspend fun refreshConfig() {
+        runCatching {
+            val d = configRef.get().await()
+            if (d.exists()) applyConfig(d)
+        }
+    }
+
+    private fun applyConfig(d: com.google.firebase.firestore.DocumentSnapshot) {
+        @Suppress("UNCHECKED_CAST")
+        val ps = (d.get("projects") as? List<Map<String, Any?>>).orEmpty().mapNotNull {
+            val url = (it["url"] as? String)?.trimEnd('/') ?: return@mapNotNull null
+            val key = it["key"] as? String ?: return@mapNotNull null
+            SupaProject(it["name"] as? String ?: "Project", url, key, it["bucket"] as? String ?: "uploads")
+        }.ifEmpty { listOf(defaultSupa) }
+        @Suppress("UNCHECKED_CAST")
+        val cs = (d.get("cld") as? List<Map<String, Any?>>).orEmpty().mapNotNull {
+            val cloud = it["cloud"] as? String ?: return@mapNotNull null
+            CldAccount(it["name"] as? String ?: "Account", cloud, it["preset"] as? String ?: "Filtrom")
+        }.ifEmpty { listOf(defaultCld) }
+        val a = ((d.getLong("active") ?: 0L).toInt()).coerceIn(0, ps.size - 1)
+        val ca = ((d.getLong("cactive") ?: 0L).toInt()).coerceIn(0, cs.size - 1)
+        _config.value = StorageConfig(ps, a, cs, ca, d.getString("soundsUrl")?.takeIf { it.isNotBlank() })
     }
 
     // Admin: Supabase projects save / switch

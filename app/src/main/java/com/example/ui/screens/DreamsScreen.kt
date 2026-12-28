@@ -234,7 +234,7 @@ fun DreamsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         modifier = Modifier.clickable { onOpenProfile(dream.userId) }
                                     ) {
-                                        AvatarBadge(dream.authorName, dream.authorColor, dream.authorPhoto, size = 38.dp)
+                                        AvatarBadge(dream.authorName, dream.authorColor, dream.authorPhoto, size = 38.dp, userId = dream.userId)
                                         Column {
                                             Text(dream.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                             Text(FiltromUtils.formatTimeAgo(dream.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

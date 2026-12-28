@@ -36,6 +36,13 @@ fun tr(key: String): String {
 }
 
 private val table: Map<String, Array<String>> = mapOf(
+    "Birthday (DD-MM)" to arrayOf("जन्मदिन (DD-MM)", "Birthday (DD-MM)", "Cumpleaños (DD-MM)", "Ulang tahun (DD-MM)", "জন্মদিন (DD-MM)"),
+    "Birthday today!" to arrayOf("आज जन्मदिन है!", "Aaj birthday hai!", "¡Hoy es su cumpleaños!", "Hari ini ulang tahun!", "আজ জন্মদিন!"),
+    "Uploading reel… keep the app open" to arrayOf("रील अपलोड हो रही है… ऐप खुला रखें", "Reel upload ho rahi hai… app khula rakho", "Subiendo reel… no cierres la app", "Mengunggah reel… biarkan aplikasi terbuka", "রিল আপলোড হচ্ছে… অ্যাপ খোলা রাখুন"),
+    "Reel upload failed" to arrayOf("रील अपलोड नहीं हुई", "Reel upload fail hui", "Error al subir el reel", "Gagal mengunggah reel", "রিল আপলোড হয়নি"),
+    "Retry" to arrayOf("फिर कोशिश करें", "Dobara karo", "Reintentar", "Coba lagi", "আবার চেষ্টা করুন"),
+    "Upload reel" to arrayOf("रील अपलोड करें", "Reel upload karo", "Subir reel", "Unggah reel", "রিল আপলোড"),
+    "New post" to arrayOf("नई पोस्ट", "Nayi post", "Nueva publicación", "Postingan baru", "নতুন পোস্ট"),
     "People you may know" to arrayOf("आप इन्हें जानते होंगे", "Aap inhe jaante ho", "Personas que quizá conozcas", "Orang yang mungkin Anda kenal", "যাদের আপনি চিনতে পারেন"),
     "mutual" to arrayOf("साझा दोस्त", "mutual", "en común", "teman bersama", "মিউচুয়াল"),
     "Follows you" to arrayOf("आपको फ़ॉलो करते हैं", "Aapko follow karte hain", "Te sigue", "Mengikuti Anda", "আপনাকে ফলো করে"),
@@ -105,3 +112,7 @@ private val table: Map<String, Array<String>> = mapOf(
     "No archived posts." to arrayOf("कोई आर्काइव पोस्ट नहीं।", "Koi archived post nahi.", "No hay publicaciones archivadas.", "Tidak ada arsip.", "কোনো আর্কাইভ পোস্ট নেই।"),
     "Language" to arrayOf("भाषा", "Bhasha", "Idioma", "Bahasa", "ভাষা")
 )
+
+/** Toast/error/message: Hinglish sirf tab jab app ki language Hinglish ya Hindi ho, warna English. */
+fun L(english: String, hinglish: String): String =
+    if (AppLang.code == "hing" || AppLang.code == "hi") hinglish else english

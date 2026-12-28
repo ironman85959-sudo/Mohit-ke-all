@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.util.L
 import android.content.Context
 import com.example.data.model.ArcadeGame
 import com.google.firebase.firestore.DocumentSnapshot
@@ -73,10 +74,10 @@ class GamesRepository(
 
     /** null = file theek hai, warna user ko dikhane layak error. */
     fun checkHtml(html: String): String? {
-        if (html.isBlank()) return "File khali hai."
-        if (html.toByteArray(Charsets.UTF_8).size > MAX_HTML_BYTES) return "File 900 KB se badi hai."
+        if (html.isBlank()) return L("The file is empty.", "File khali hai.")
+        if (html.toByteArray(Charsets.UTF_8).size > MAX_HTML_BYTES) return L("The file is larger than 900 KB.", "File 900 KB se badi hai.")
         val looksHtml = listOf("<html", "<body", "<canvas", "<script").any { html.contains(it, ignoreCase = true) }
-        if (!looksHtml) return "Ye HTML game file nahi lag rahi."
+        if (!looksHtml) return L("This does not look like an HTML game file.", "Ye HTML game file nahi lag rahi.")
         return null
     }
 
@@ -154,7 +155,7 @@ class GamesRepository(
         try {
             val doc = db.collection("gameFiles").document(g.id).get().await()
             val html = doc.getString("html")
-                ?: return@withContext Result.failure(IllegalStateException("Game file nahi mili."))
+                ?: return@withContext Result.failure(IllegalStateException(L("Game file not found.", "Game file nahi mili.")))
             val v = (doc.getLong("version") ?: g.version.toLong()).toInt()
             cached(g.id).forEach { it.delete() }
             File(dir, "${g.id}_v$v.html").writeText(html)

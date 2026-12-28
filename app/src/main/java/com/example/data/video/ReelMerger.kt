@@ -1,5 +1,6 @@
 package com.example.data.video
 
+import com.example.util.L
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -63,13 +64,13 @@ class ReelMerger(private val context: Context) {
 
     /** Success: merged mp4 file. Failure message seedha user ko toast me dikha sakte ho. */
     suspend fun merge(uris: List<Uri>, onProgress: (Int) -> Unit = {}): Result<File> {
-        if (uris.size < 2) return Result.failure(IllegalArgumentException("Kam se kam 2 videos chuno."))
+        if (uris.size < 2) return Result.failure(IllegalArgumentException(L("Choose at least 2 videos.", "Kam se kam 2 videos chuno.")))
         if (uris.size > MAX_CLIPS) return Result.failure(IllegalArgumentException("Ek baar me max $MAX_CLIPS videos."))
 
         val info = withContext(Dispatchers.IO) { probe(uris) }
-        if (!info.allHaveVideo) return Result.failure(IllegalArgumentException("Koi file video nahi hai ya khul nahi rahi."))
+        if (!info.allHaveVideo) return Result.failure(IllegalArgumentException(L("A file is not a video or cannot be opened.", "Koi file video nahi hai ya khul nahi rahi.")))
         if (info.totalSec > MAX_TOTAL_SEC) {
-            return Result.failure(IllegalArgumentException("Total length ${info.totalSec.toInt()}s hai. Max ${MAX_TOTAL_SEC.toInt()}s."))
+            return Result.failure(IllegalArgumentException(L("Total length is ${info.totalSec.toInt()}s. Max ${MAX_TOTAL_SEC.toInt()}s.", "Total length ${info.totalSec.toInt()}s hai. Max ${MAX_TOTAL_SEC.toInt()}s.")))
         }
         // Kisi clip me awaaz na ho to sab ki awaaz hata dete hain (warna merge atak sakta hai)
         val keepAudio = info.allHaveAudio

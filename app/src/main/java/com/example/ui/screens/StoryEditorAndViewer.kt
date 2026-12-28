@@ -544,6 +544,26 @@ fun StoryViewerDialog(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            val storyVideo = activeStory.videoUrl
+            if (!storyVideo.isNullOrBlank()) {
+                val videoContext = androidx.compose.ui.platform.LocalContext.current
+                val player = androidx.compose.runtime.remember(storyVideo) {
+                    com.example.util.ReelCache.player(videoContext).apply {
+                        repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+                        setMediaItem(androidx.media3.common.MediaItem.fromUri(com.example.util.ReelCache.playUrl(storyVideo)))
+                        prepare()
+                        playWhenReady = true
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        androidx.media3.ui.PlayerView(ctx).apply { useController = false; isClickable = false }
+                    },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             // Tap zones for Prev/Next
             Row(modifier = Modifier.fillMaxSize()) {
@@ -598,6 +618,7 @@ fun StoryViewerDialog(
                         }
                     ) {
                         AvatarBadge(
+                            userId = activeStory.userId,
                             name = activeStory.authorName,
                             colorHex = activeStory.authorColor,
                             photoUrl = activeStory.authorPhoto,

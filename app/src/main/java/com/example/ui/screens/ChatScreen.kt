@@ -603,6 +603,7 @@ private fun DirectChatConversation(
                             }
                         }
                     }
+                    com.example.util.ChatWallpaper.Button()
                     IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
                         Icon(Icons.Rounded.Search, contentDescription = tr("Search messages"))
                     }
@@ -630,7 +631,7 @@ private fun DirectChatConversation(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().then(com.example.util.ChatWallpaper.modifier()).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
@@ -955,6 +956,7 @@ private fun GroupConversationView(
                     }
                 }
                 Row {
+                    com.example.util.ChatWallpaper.Button()
                     IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
                         Icon(Icons.Rounded.Search, contentDescription = tr("Search messages"))
                     }
@@ -997,7 +999,7 @@ private fun GroupConversationView(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().then(com.example.util.ChatWallpaper.modifier()).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {

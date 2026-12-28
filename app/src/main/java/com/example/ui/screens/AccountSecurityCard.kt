@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,8 +147,8 @@ fun AccountSecurityCard(modifier: Modifier = Modifier) {
                 ) { Text("Change email") }
             } else {
                 Text(
-                    "Signed in with Google: password aur email Google account se manage hote hain. " +
-                        "Chaho to upar 'Send password reset email' se is account par password bhi set kar sakte ho.",
+                    L("Signed in with Google: your password and email are managed by your Google account. ", "Signed in with Google: password aur email Google account se manage hote hain. ") +
+                        L("You can also set a password for this account with 'Send password reset email' above.", "Chaho to upar 'Send password reset email' se is account par password bhi set kar sakte ho."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

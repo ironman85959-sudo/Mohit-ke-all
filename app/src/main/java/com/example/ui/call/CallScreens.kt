@@ -315,6 +315,7 @@ private fun ActiveCallDialog(a: ActiveCall, people: Map<String, Person>) {
                             .width(100.dp).height(140.dp).clip(RoundedCornerShape(12.dp))
                     ) { RtcVideoView(localVideo, Modifier.fillMaxSize(), mirror = a.front, overlay = true) }
                 }
+                if (!a.group) a.peers.singleOrNull()?.let { com.example.ui.screens.GiftButton(it.uid) }
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 36.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)

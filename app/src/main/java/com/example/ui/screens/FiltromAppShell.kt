@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.example.util.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -161,6 +171,9 @@ private fun FiltromMainScaffold(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showUploadSheet by remember { mutableStateOf(false) }
+    var showUploadStudio by remember { mutableStateOf(false) }
+    var openComposer by remember { mutableStateOf(false) }
     var otherProfileUid by remember { mutableStateOf<String?>(null) }
     var showNotifs by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -213,9 +226,42 @@ private fun FiltromMainScaffold(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
+        if (showUploadSheet) {
+            androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showUploadSheet = false }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    UploadChoice("🎬", tr("Upload reel"), Modifier.weight(1f)) {
+                        showUploadSheet = false
+                        clearOverlays()
+                        selectedTab = 0
+                        showUploadStudio = true
+                    }
+                    UploadChoice("📝", tr("New post"), Modifier.weight(1f)) {
+                        showUploadSheet = false
+                        clearOverlays()
+                        selectedTab = 0
+                        openComposer = true
+                    }
+                }
+            }
+        }
+        if (showUploadStudio) {
+            ReelStudioDialog(vm = vm, presetSound = null, onDismiss = { showUploadStudio = false })
+        }
+
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                Column {
+                    val uploads by vm.reelUploadStatus.collectAsStateWithLifecycle()
+                    if (uploads.active > 0 || uploads.failedId != null) {
+                        UploadStatusBar(vm, uploads)
+                    }
+                    SnackbarHost(snackbarHostState)
+                }
+            },
             topBar = {
                 if (selectedTab != 1 && !showSettings && !showGames && otherProfileUid == null) {
                     TopAppBar(
@@ -262,6 +308,15 @@ private fun FiltromMainScaffold(
                     NavigationBar(windowInsets = WindowInsets.navigationBars) {
                         NAV_TABS.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
+                            // Beech wala + button (upload)
+                            if (idx == 3) {
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = { showUploadSheet = true },
+                                    icon = { UploadPlusIcon() },
+                                    modifier = Modifier.testTag("nav_upload")
+                                )
+                            }
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -293,6 +348,7 @@ private fun FiltromMainScaffold(
             ) {
                 if (useRail && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
                     NavigationRail {
+                        IconButton(onClick = { showUploadSheet = true }) { UploadPlusIcon() }
                         NAV_TABS.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
                             NavigationRailItem(
@@ -371,6 +427,8 @@ private fun FiltromMainScaffold(
                         else -> when (selectedTab) {
                             0 -> HomeFeedScreen(
                                 vm = vm,
+                                openComposer = openComposer,
+                                onComposerOpened = { openComposer = false },
                                 onOpenProfile = { uid ->
                                     if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
                                 },
@@ -431,10 +489,25 @@ private fun FiltromMainScaffold(
         }
     }
 
+    // har jagah profile photo ke liye
+    val photoUsers by vm.usersState.collectAsStateWithLifecycle()
+    val myProfile by vm.currentUserState.collectAsStateWithLifecycle()
+    LaunchedEffect(photoUsers, myProfile) {
+        val all = (photoUsers as? UiState.Success)?.data.orEmpty() +
+            listOfNotNull((myProfile as? UiState.Success)?.data)
+        com.example.ui.components.UserPhotos.map = all.mapNotNull { u -> u.photoUrl?.let { u.userId to it } }.toMap()
+    }
+
     // Batch E: calls + live
     val callCtx = androidx.compose.ui.platform.LocalContext.current
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     LaunchedEffect(vm.currentUserId) {
         com.example.service.CallNotifications.ensureChannels(callCtx)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         com.example.data.call.CallManager.attach(callCtx, vm.currentUserId)
         com.example.data.call.LiveManager.attach(callCtx, vm.currentUserId)
         if (com.example.service.CallPrefs.listenerOn(callCtx)) com.example.service.CallListenerService.start(callCtx)
@@ -454,5 +527,59 @@ private fun FiltromMainScaffold(
                 if (uid == vm.currentUserId) selectedTab = 5 else otherProfileUid = uid
             }
         )
+    }
+}
+
+@Composable
+private fun UploadPlusIcon() {
+    Box(
+        modifier = Modifier
+            .size(width = 46.dp, height = 32.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF00E5FF), Color(0xFF7C4DFF), Color(0xFFFF4081)))),
+        contentAlignment = Alignment.Center
+    ) {
+        // apna banaya hua + icon
+        Box(Modifier.size(width = 18.dp, height = 3.5.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+        Box(Modifier.size(width = 3.5.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+    }
+}
+
+@Composable
+private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(vertical = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(emoji, style = MaterialTheme.typography.headlineMedium)
+        Text(label, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun UploadStatusBar(vm: FiltromViewModel, status: com.example.data.upload.ReelUploader.Status) {
+    androidx.compose.material3.Surface(
+        tonalElevation = 6.dp,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val failedId = status.failedId
+            if (failedId == null) {
+                Text(tr("Uploading reel in background…"), style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                Text(tr("Reel upload failed"), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = { vm.retryReelUpload(failedId) }) { Text(tr("Retry")) }
+                    androidx.compose.material3.TextButton(onClick = { vm.discardReelUpload(failedId) }) { Text(tr("Close")) }
+                }
+            }
+        }
     }
 }

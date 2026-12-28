@@ -1,5 +1,8 @@
 package com.example.ui.viewmodel
 
+import com.example.util.L
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -48,6 +51,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import com.example.data.upload.ReelUploader
+import com.example.data.video.ReelExporter
 
 class FiltromViewModel(
     val currentUserId: String,
@@ -444,14 +449,14 @@ class FiltromViewModel(
         }
     }
 
-    fun updateProfile(name: String, bio: String, photoUri: Uri?, privateProfile: Boolean) {
+    fun updateProfile(name: String, bio: String, photoUri: Uri?, privateProfile: Boolean, birthday: String? = null) {
         if (!checkSafety(name) || !checkSafety(bio)) return
         viewModelScope.launch {
             _busy.value = true
             val photoUrl = if (photoUri != null) {
                 mediaRepo.uploadImageUri(photoUri, localPrefs.value.dataSaver).getOrNull()
             } else null
-            socialRepo.updateProfile(name, bio, photoUrl, privateProfile)
+            socialRepo.updateProfile(name, bio, photoUrl, privateProfile, birthday)
                 .onSuccess { emitToast("Profile updated.") }
                 .onFailure { emitToast(it.message ?: "Update failed.") }
             _busy.value = false
@@ -803,35 +808,63 @@ class FiltromViewModel(
 
     // --- REELS ---
 
+    /** Background me chal rahe reel uploads (studio/app band ho to bhi chalte hain). */
+    val reelUploadStatus: StateFlow<ReelUploader.Status> = ReelUploader.status(context)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ReelUploader.Status())
+
+    fun retryReelUpload(id: String) = ReelUploader.start(context, id)
+
+    fun discardReelUpload(id: String) = ReelUploader.discard(context, id)
+
     fun publishReel(
         videoUri: Uri,
-        thumbBitmap: Bitmap?,
+        edit: ReelExporter.Request?,
+        thumbSec: Float,
         caption: String,
+        description: String,
         filterName: String?,
         overlaySummary: String?,
         soundName: String?,
-        onDone: () -> Unit,
-        soundUrl: String? = null
+        soundUrl: String?,
+        draftId: String?,
+        onQueued: () -> Unit,
+        onError: () -> Unit
     ) {
-        val me = currentProfile() ?: return
-        if (caption.isNotBlank() && !checkSafety(caption)) return
+        val me = currentProfile()
+        val text = "$caption $description"
+        if (me == null || (text.isNotBlank() && !checkSafety(text))) {
+            onError()
+            return
+        }
+        val users = (usersState.value as? UiState.Success)?.data.orEmpty()
+        val mentions = Regex("@([A-Za-z0-9._]{2,24})").findAll(text)
+            .mapNotNull { m -> users.firstOrNull { it.name.equals(m.groupValues[1], true) && it.id != currentUserId }?.id }
+            .distinct().take(5).toList()
+        val job = org.json.JSONObject()
+            .put("uid", currentUserId)
+            .put("name", me.name)
+            .put("color", me.color)
+            .put("photo", me.photoUrl ?: "")
+            .put("caption", caption)
+            .put("description", description)
+            .put("filterName", filterName ?: "")
+            .put("overlaySummary", overlaySummary ?: "")
+            .put("soundName", soundName ?: "")
+            .put("soundUrl", soundUrl ?: "")
+            .put("thumbSec", thumbSec.toDouble())
+            .put("draftId", draftId ?: "")
+            .put("mentions", org.json.JSONArray(mentions))
         viewModelScope.launch {
-            _busy.value = true
-            val videoUrl = mediaRepo.uploadVideoUri(videoUri).getOrElse { err ->
-                emitToast(err.message ?: "Video upload failed.")
-                _busy.value = false
-                return@launch
+            try {
+                ReelUploader.enqueue(context, job, videoUri, edit)
+                emitToast(L("Reel is uploading in the background.", "Reel background me upload ho rahi hai."))
+                onQueued()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emitToast(e.message ?: L("Upload did not start.", "Upload shuru nahi hui."))
+                onError()
             }
-            val thumbUrl = thumbBitmap?.let { mediaRepo.uploadBitmap(it, true).getOrNull() }
-            feedRepo.createReel(me, videoUrl, thumbUrl, caption, filterName, overlaySummary, soundName, soundUrl)
-                .onSuccess {
-                    notifyMentions(caption)
-                    emitToast("Reel published!")
-                    bumpTask("posted")
-                    onDone()
-                }
-                .onFailure { emitToast(it.message ?: "Reel publish failed.") }
-            _busy.value = false
         }
     }
 
@@ -848,8 +881,36 @@ class FiltromViewModel(
     }
 
     fun markReelViewed(reel: ReelItem) {
+        com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
         if (reel.userId != currentUserId) bumpTask("reels")
+    }
+
+    fun addReelToStory(reel: ReelItem) {
+        val me = currentProfile() ?: return
+        // private account ki reel kisi aur ki story se sabko na dikhe
+        val owner = allUsers().firstOrNull { it.userId == reel.userId }
+        if (reel.userId != currentUserId && (owner == null || owner.privateProfile)) {
+            emitToast(L("This reel cannot be added to a story.", "Ye reel story par nahi lag sakti."))
+            return
+        }
+        viewModelScope.launch {
+            feedRepo.createStory(
+                me = me,
+                imageUrl = null,
+                videoUrl = reel.videoUrl,
+                transition = "None",
+                soundName = reel.soundName,
+                closeFriendsOnly = false,
+                closeFriendsList = emptyList(),
+                pollQuestion = null,
+                pollOptionA = null,
+                pollOptionB = null,
+                askQuestion = null
+            )
+                .onSuccess { emitToast(L("Added to your story.", "Story par lag gayi.")) }
+                .onFailure { emitToast(it.message ?: L("Could not add to story.", "Story par nahi lagi.")) }
+        }
     }
 
     fun addReelComment(reel: ReelItem, text: String) {
@@ -863,6 +924,15 @@ class FiltromViewModel(
                         socialRepo.sendNotif(reel.userId, me, "reel_comment")
                     }
                 }
+        }
+    }
+
+    fun editReel(reelId: String, caption: String, description: String) {
+        if (!checkSafety("$caption $description")) return
+        viewModelScope.launch {
+            feedRepo.updateReel(reelId, caption, description)
+                .onSuccess { emitToast("Reel updated.") }
+                .onFailure { emitToast(it.message ?: "Reel update failed.") }
         }
     }
 

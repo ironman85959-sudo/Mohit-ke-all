@@ -53,7 +53,9 @@ data class UserProfile(
     val strikeAt: Timestamp? = null,
     val reason: String = "",
     val verified: Boolean = false,
-    val glow: Boolean = false
+    val glow: Boolean = false,
+    /** "MM-dd" (saal save nahi hota). */
+    val birthday: String = ""
 )
 
 @Keep
@@ -178,6 +180,7 @@ data class ReelItem(
     val soundName: String? = null,
     val soundUrl: String? = null,
     val published: Boolean = true,
+    val description: String = "",
     val likes: List<String> = emptyList(),
     val views: List<String> = emptyList(),
     val commentsCount: Int = 0,

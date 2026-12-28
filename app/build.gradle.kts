@@ -14,11 +14,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.filtrom.vrmkqp"
+    applicationId = "com.filtrom.social"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.2"
+    versionCode = 4
+    versionName = "1.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -128,6 +128,9 @@ dependencies {
   implementation("androidx.media3:media3-transformer:1.8.0")
   implementation("androidx.media3:media3-effect:1.8.0")
   implementation("androidx.media3:media3-common:1.8.0")
+  implementation("androidx.media3:media3-exoplayer:1.8.0")
+  implementation("androidx.media3:media3-ui:1.8.0")
+  implementation("androidx.work:work-runtime-ktx:2.10.1")
   implementation("com.google.guava:guava:33.4.8-android")
   // Batch E: WebRTC calls / live + FCM
   implementation("io.getstream:stream-webrtc-android:1.3.8")

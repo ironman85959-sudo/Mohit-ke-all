@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.util.L
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -75,8 +76,8 @@ object AppUpdater {
             val out = File(dir, "Filtrom-${info.versionCode}.apk")
             val client = OkHttpClient.Builder().followRedirects(true).followSslRedirects(true).build()
             client.newCall(Request.Builder().url(info.apkUrl).build()).execute().use { resp ->
-                if (!resp.isSuccessful) throw IOException("Download nahi hui (code ${resp.code}).")
-                val body = resp.body ?: throw IOException("Khali file mili.")
+                if (!resp.isSuccessful) throw IOException(L("Download failed (code ${resp.code}).", "Download nahi hui (code ${resp.code})."))
+                val body = resp.body ?: throw IOException(L("Empty file received.", "Khali file mili."))
                 val total = body.contentLength()
                 val md = MessageDigest.getInstance("SHA-256")
                 body.byteStream().use { input ->
@@ -97,7 +98,7 @@ object AppUpdater {
                     val hex = md.digest().joinToString("") { "%02x".format(it) }
                     if (hex != info.sha256) {
                         out.delete()
-                        throw IOException("File ka SHA-256 match nahi hua. Update roka gaya.")
+                        throw IOException(L("File SHA-256 did not match. Update stopped.", "File ka SHA-256 match nahi hua. Update roka gaya."))
                     }
                 }
             }

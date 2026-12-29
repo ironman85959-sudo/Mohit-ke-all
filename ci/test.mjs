@@ -1,0 +1,23 @@
+import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, writeBatch, serverTimestamp as ts } from 'firebase/firestore';
+import { readFileSync } from 'fs';
+const env = await initializeTestEnvironment({ projectId: 'demo-r', firestore: { rules: readFileSync('new.rules','utf8'), host: '127.0.0.1', port: 8080 } });
+const drop = { to:'u1', coins:50, diamonds:5, items:[], ditems:['font_lobster'], claimed:false };
+async function seed() { await env.clearFirestore(); await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+  await setDoc(doc(d,'wallets/u1'), { coins:100, owned:[] }); await setDoc(doc(d,'airdrops/a'), drop); }); }
+const db = (u, email) => env.authenticatedContext(u, { email: email || u+'@x.com', email_verified:true }).firestore();
+let bad = 0; const t = async (n,f) => { await seed(); try { await f(); console.log('PASS',n); } catch (e) { bad++; console.log('FAIL',n,e.message); } };
+const claim = (u, coins, diamonds) => { const d = db(u), b = writeBatch(d);
+  b.update(doc(d,'wallets/'+u), { coins, owned:[], lastDrop:'a', updatedAt: ts() });
+  b.set(doc(d,'dwallets/'+u), { diamonds, owned:['font_lobster'], lastDrop:'a' });
+  b.update(doc(d,'airdrops/a'), { claimed:true }); return b.commit(); };
+await t('claim works (new dwallet)', () => ok(claim('u1',150,5)));
+await t('claim twice blocked', async () => { await ok(claim('u1',150,5)); await no(claim('u1',200,5)); });
+await t('extra coins blocked', () => no(claim('u1',999,5)));
+await t('extra diamonds blocked', () => no(claim('u1',150,500)));
+await t('other user blocked', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(),'wallets/u2'),{coins:100,owned:[]})); await no(claim('u2',150,5)); });
+await t('wallet without claim blocked', () => no(updateDoc(doc(db('u1'),'wallets/u1'), { coins:150, owned:[], lastDrop:'a', updatedAt: ts() })));
+await t('claimed without reward blocked', () => no(updateDoc(doc(db('u1'),'airdrops/a'), { claimed:true })));
+await t('user cannot create drop', () => no(setDoc(doc(db('u1'),'airdrops/z'), drop)));
+await t('admin can drop', () => ok(setDoc(doc(db('adm','kuttabhai1222@gmail.com'),'airdrops/z'), drop)));
+await env.cleanup(); console.log('failed',bad); process.exit(bad?1:0);

@@ -29,10 +29,10 @@ class GamesRepository(
         const val MAX_HTML_BYTES = 900_000
 
         val BUILTINS = listOf(
-            ArcadeGame("flappy", "Flappy", "🐦", 1, true, 0, true),
-            ArcadeGame("snake", "Snake", "🐍", 1, true, 1, true),
-            ArcadeGame("jet", "Fighter Jet", "🚀", 1, true, 2, true),
-            ArcadeGame("hamster", "Hamster", "🐹", 1, true, 3, true)
+            ArcadeGame("flappy", "Flappy", "", 1, true, 0, true),
+            ArcadeGame("snake", "Snake", "", 1, true, 1, true),
+            ArcadeGame("jet", "Fighter Jet", "", 1, true, 2, true),
+            ArcadeGame("hamster", "Hamster", "", 1, true, 3, true)
         )
         private val BUILTIN_IDS = BUILTINS.map { it.id }.toSet()
     }
@@ -62,7 +62,7 @@ class GamesRepository(
             out += ArcadeGame(
                 id = d.id,
                 name = d.getString("name")?.takeIf { it.isNotBlank() } ?: "Game",
-                emoji = d.getString("emoji")?.takeIf { it.isNotBlank() } ?: "🎮",
+                emoji = d.getString("emoji")?.takeIf { it.isNotBlank() } ?: "",
                 version = (d.getLong("version") ?: 1L).toInt(),
                 enabled = d.getBoolean("enabled") ?: true,
                 order = (d.getLong("order") ?: 100L).toInt(),
@@ -110,7 +110,7 @@ class GamesRepository(
             ref,
             mapOf(
                 "name" to name.trim().take(24),
-                "emoji" to emoji.trim().ifBlank { "🎮" }.take(4),
+                "emoji" to emoji.trim().ifBlank { "" }.take(4),
                 "version" to 1,
                 "enabled" to true,
                 "order" to order,

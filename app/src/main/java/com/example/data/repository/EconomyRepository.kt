@@ -399,7 +399,7 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
                     SetOptions.merge()
                 )
                 val badges = strList(ss.get("badges")).toMutableList()
-                badges.add("🏆 Top $gameLabel · $monthKey")
+                badges.add("Top $gameLabel · $monthKey")
                 tx.set(
                     sRef,
                     hashMapOf<String, Any>(

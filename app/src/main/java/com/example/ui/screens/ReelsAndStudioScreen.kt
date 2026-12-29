@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import com.example.util.L
 import android.Manifest
 import android.content.pm.PackageManager
@@ -700,7 +703,7 @@ private fun ReelPlayerCard(
                     }
                     Text("${reel.commentsCount}", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
-                TextButton(onClick = onAddToStory) { Text("➕ Story", color = Color.White) }
+                RailAction(Icons.Rounded.AddCircleOutline, "Story", onAddToStory)
                 IconButton(onClick = onShare) {
                     Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Share reel", tint = Color.White)
                 }
@@ -712,16 +715,27 @@ private fun ReelPlayerCard(
                     )
                 }
                 if (!isMine) {
-                    TextButton(onClick = { reporting = true }) { Text("🚩 Report", color = Color.White) }
+                    RailAction(Icons.Rounded.Flag, "Report") { reporting = true }
                 }
                 if (isMine) {
-                    TextButton(onClick = { editing = true }) { Text("✏️ Edit", color = Color.White) }
+                    RailAction(Icons.Rounded.Edit, "Edit") { editing = true }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reel", tint = Color.White)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RailAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
 

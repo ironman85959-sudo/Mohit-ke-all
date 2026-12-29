@@ -89,7 +89,7 @@ internal val PACKS = listOf(
     Pack("d50", "50 Diamonds", 19, 50), Pack("d120", "120 Diamonds", 39, 120),
     Pack("d350", "350 Diamonds", 99, 350), Pack("d700", "700 Diamonds", 179, 700),
     Pack("d1500", "1500 Diamonds", 349, 1500), Pack("d3500", "3500 Diamonds", 749, 3500),
-    Pack("d8000", "8000 Diamonds", 1499, 8000), Pack("premium", "👑 Premium", 49, 0)
+    Pack("d8000", "8000 Diamonds", 1499, 8000), Pack("premium", "Premium", 49, 0)
 )
 
 internal data class Shop(val diamonds: Long = 0, val owned: List<String> = emptyList(), val themeId: String = "")

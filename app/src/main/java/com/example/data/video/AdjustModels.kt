@@ -42,13 +42,13 @@ data class EditTemplate(
 
 object EditTemplates {
     val ALL = listOf(
-        EditTemplate("♻ Reset", "Normal", "None", EditAdjust(), emptyList()),
+        EditTemplate("Reset", "Normal", "None", EditAdjust(), emptyList()),
         EditTemplate(
-            "🎬 Cinematic", "Vintage", "Fade", EditAdjust(c = 1.2f, s = 0.9f, b = 0.95f),
+            "Cinematic", "Vintage", "Fade", EditAdjust(c = 1.2f, s = 0.9f, b = 0.95f),
             listOf(Triple("x", "Vignette", 0f to -1f))
         ),
         EditTemplate(
-            "⚡ Glitch", "Vivid", "Glitch", EditAdjust(c = 1.15f),
+            "Glitch", "Vivid", "Glitch", EditAdjust(c = 1.15f),
             listOf(
                 Triple("x", "Glitch", 0f to 1f),
                 Triple("x", "Glitch", 0.5f to 0.8f),
@@ -56,7 +56,7 @@ object EditTemplates {
             )
         ),
         EditTemplate(
-            "🔥 Beat drop", "Vivid", "Flash", EditAdjust(s = 1.3f, c = 1.1f),
+            "Beat drop", "Vivid", "Flash", EditAdjust(s = 1.3f, c = 1.1f),
             listOf(
                 Triple("x", "Pulse", 0.25f to 0.7f),
                 Triple("x", "Zoom drift", 0.5f to 1.5f),
@@ -64,23 +64,23 @@ object EditTemplates {
             )
         ),
         EditTemplate(
-            "☁ Dreamy", "Warm", "Blur", EditAdjust(b = 1.1f, bl = 0.6f, s = 1.2f),
+            "Dreamy", "Warm", "Blur", EditAdjust(b = 1.1f, bl = 0.6f, s = 1.2f),
             listOf(Triple("x", "Sway", 0f to -1f))
         ),
         EditTemplate(
-            "🌃 Neon night", "Cool", "Slide", EditAdjust(s = 1.8f, c = 1.25f, b = 0.9f, h = 20f),
+            "Neon night", "Cool", "Slide", EditAdjust(s = 1.8f, c = 1.25f, b = 0.9f, h = 20f),
             listOf(Triple("x", "Flicker", 0f to -1f), Triple("x", "Vignette", 0f to -1f))
         ),
         EditTemplate(
-            "🖤 B&W drama", "Mono", "Zoom", EditAdjust(c = 1.4f, b = 0.95f),
+            "B&W drama", "Mono", "Zoom", EditAdjust(c = 1.4f, b = 0.95f),
             listOf(Triple("x", "Vignette", 0f to -1f), Triple("x", "Pulse", 0.4f to 0.6f))
         ),
         EditTemplate(
-            "📼 Retro VHS", "Vintage", "Glitch", EditAdjust(s = 1.4f, h = -10f, bl = 0.4f),
+            "Retro VHS", "Vintage", "Glitch", EditAdjust(s = 1.4f, h = -10f, bl = 0.4f),
             listOf(Triple("x", "Glitch", 0.2f to 0.6f), Triple("x", "Flicker", 0f to -1f))
         ),
         EditTemplate(
-            "💥 Zoom punch", "Vivid", "Pop", EditAdjust(c = 1.15f),
+            "Zoom punch", "Vivid", "Pop", EditAdjust(c = 1.15f),
             listOf(
                 Triple("t", "Zoom", 0.33f to 0.8f),
                 Triple("x", "Shake", 0.33f to 0.5f),

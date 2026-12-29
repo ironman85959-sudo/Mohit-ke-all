@@ -1,5 +1,8 @@
 package com.example.ui.auth
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.util.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -67,9 +70,9 @@ fun AuthScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        MaterialTheme.colorScheme.background
+                        Color(0xFF2E1065),
+                        Color(0xFF12102E),
+                        Color(0xFF07071A)
                     )
                 )
             )
@@ -86,38 +89,17 @@ fun AuthScreen(
             shadowElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.padding(28.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                )
-                            )
-                        ),
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFFF59E0B)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "F",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(bottom = 7.dp, start = 2.dp)
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(FiltromAmber)
-                        )
-                    }
+                    Text("F", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Black)
                 }
 
                 Spacer(Modifier.height(16.dp))

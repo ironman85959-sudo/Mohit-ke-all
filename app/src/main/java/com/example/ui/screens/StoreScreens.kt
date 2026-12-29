@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.filled.WorkspacePremium
 import com.example.util.L
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -180,9 +181,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.requestHistory(list: 
     item { Text("Meri requests", fontWeight = FontWeight.Bold) }
     items(list, key = { "req_" + it.utr }) { r ->
         val (label, color) = when (r.status) {
-            "approved" -> "Approved ✔" to Color(0xFF1E9E55)
-            "rejected" -> "Rejected ✖" to Color(0xFFD64545)
-            else -> "Approval baaki ⏳" to Color(0xFFE59A00)
+            "approved" -> "Approved" to Color(0xFF1E9E55)
+            "rejected" -> "Rejected" to Color(0xFFD64545)
+            else -> "Approval baaki" to Color(0xFFE59A00)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -235,7 +236,7 @@ private fun PayBlock(vm: FiltromViewModel, p: Pack, open: Boolean, onOpen: () ->
         )
     ) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (p.diamonds > 0) DiamondIcon(40.dp) else Text("👑", style = MaterialTheme.typography.headlineMedium)
+            if (p.diamonds > 0) DiamondIcon(40.dp) else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.WorkspacePremium, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(40.dp))
             Text(p.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             Button(onClick = { pay() }, modifier = Modifier.fillMaxWidth()) { Text("Pay ₹${p.rupees}") }
             if (!open) {
@@ -252,7 +253,7 @@ private fun PayBlock(vm: FiltromViewModel, p: Pack, open: Boolean, onOpen: () ->
                 }
                 Row {
                     TextButton(onClick = { copy() }) { Text("UPI ID copy") }
-                    TextButton(onClick = { showQr = !showQr }) { Text(if (showQr) "QR chhupao" else "QR dikhao") }
+                    TextButton(onClick = { showQr = !showQr }) { Text(if (showQr) L("Hide QR", "QR chhupao") else L("Show QR", "QR dikhao")) }
                 }
                 if (showQr) {
                     UpiQr(link)
@@ -300,6 +301,7 @@ private fun StoreDialog(vm: FiltromViewModel, onClose: () -> Unit) {
     val premium = style.premium
     val mine = requests(uid, false)
     var tab by rememberSaveable { mutableStateOf("Banners") }
+    var bannerSection by rememberSaveable { mutableStateOf("Diamonds") }
     var payOpen by rememberSaveable { mutableStateOf(false) }
     var buyDiamonds by remember { mutableStateOf(false) }
     LaunchedEffect(uid) { runCatching { eco.ensureWallet(uid); eco.ensureStyle(uid) } }
@@ -319,7 +321,7 @@ private fun StoreDialog(vm: FiltromViewModel, onClose: () -> Unit) {
             else if (have < t.price) L("You need ${t.price - have} more diamonds", "${t.price - have} diamonds aur chahiye")
             else {
                 tx.update(ref, mapOf("diamonds" to have - t.price, "owned" to owned + t.id))
-                L("Theme unlocked 🎉", "Theme mil gayi 🎉")
+                L("Theme unlocked", "Theme mil gayi")
             }
         }.addOnSuccessListener { toast(ctx, it) }.addOnFailureListener { toast(ctx, it.message ?: "Fail") }
     }
@@ -347,7 +349,16 @@ private fun StoreDialog(vm: FiltromViewModel, onClose: () -> Unit) {
             when (tab) {
                 "Banners", "Profile themes" -> {
                     val type = if (tab == "Banners") "banner" else "theme"
-                    val list = storeItems.filter { it.type == type && it.active }
+                    val list = storeItems.filter { it.type == type && it.active && !isRetiredBanner(it, wallet.owned) }
+                        .filter { type != "banner" || bannerSectionOf(it) == bannerSection }
+                        .sortedBy { it.price }
+                    if (type == "banner") item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Diamonds", "Coins", "Premium").forEach { b ->
+                                FilterChip(selected = bannerSection == b, onClick = { bannerSection = b }, label = { Text(b) })
+                            }
+                        }
+                    }
                     if (list.isEmpty()) item { Text(L("No items yet. The admin will add some soon.", "Abhi koi item nahi hai. Admin jaldi add karega.")) }
                     items(list, key = { it.id }) { item ->
                         val equipped = (if (type == "banner") style.bannerId else style.themeId) == item.id
@@ -378,7 +389,7 @@ private fun StoreDialog(vm: FiltromViewModel, onClose: () -> Unit) {
                 else -> {
                     item {
                         Text(
-                            if (premium) L("👑 You are Premium.", "👑 Aap Premium ho.") else "Premium: Gold, Neon, Royal aur Crimson themes + premium items.",
+                            if (premium) L("You are Premium.", "Aap Premium ho.") else "Premium: Gold, Neon, Royal aur Crimson themes + premium items.",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -413,8 +424,8 @@ private fun ProductCard(item: StoreItem, owned: Boolean, equipped: Boolean, onBu
                 Column(Modifier.weight(1f)) {
                     Text(item.name, fontWeight = FontWeight.ExtraBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (owned) Text(L("You own this ✔", "Aapka hai ✔"), style = MaterialTheme.typography.bodySmall)
-                        else if (item.premium || item.type == "theme") Text("👑 Premium", style = MaterialTheme.typography.bodySmall)
+                        if (owned) Text(L("You own this", "Aapka hai"), style = MaterialTheme.typography.bodySmall)
+                        else if (item.premium || item.type == "theme") Text("Premium", style = MaterialTheme.typography.bodySmall)
                         else {
                             if (item.id.startsWith("pack_coin_")) CoinIcon(16.dp) else DiamondIcon(16.dp)
                             Spacer(Modifier.width(4.dp))
@@ -423,9 +434,9 @@ private fun ProductCard(item: StoreItem, owned: Boolean, equipped: Boolean, onBu
                     }
                 }
                 when {
-                    equipped -> OutlinedButton(onClick = { onEquip(false) }) { Text("Hatao") }
-                    owned -> Button(onClick = { onEquip(true) }) { Text("Lagao") }
-                    !item.premium && item.type != "theme" -> Button(onClick = onBuy) { Text("Kharido") }
+                    equipped -> OutlinedButton(onClick = { onEquip(false) }) { Text(L("Remove", "Hatao")) }
+                    owned -> Button(onClick = { onEquip(true) }) { Text(L("Equip", "Lagao")) }
+                    !item.premium && item.type != "theme" -> Button(onClick = onBuy) { Text(L("Buy", "Kharido")) }
                 }
             }
         }
@@ -457,7 +468,7 @@ private fun ThemeCard(t: AppTheme, has: Boolean, applied: Boolean, onClick: () -
             ) {
                 if (applied) Text(L("Applied", "Lagi hai"), color = text)
                 else if (has) Text("Lagao")
-                else if (t.premium) Text(L("👑 Get Premium", "👑 Premium lo"))
+                else if (t.premium) Text(L("Get Premium", "Premium lo"))
                 else {
                     DiamondIcon(16.dp)
                     Spacer(Modifier.width(4.dp))
@@ -490,7 +501,7 @@ fun AdminPaymentsCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 else if (ok) tx.set(db.collection("dwallets").document(r.uid), mapOf("diamonds" to FieldValue.increment(p.diamonds)), SetOptions.merge())
             }
             pending
-        }.addOnSuccessListener { toast(ctx, if (ok) L("Approved ✔", "Approve ho gaya ✔") else L("Rejected", "Reject ho gaya")) }
+        }.addOnSuccessListener { toast(ctx, if (ok) L("Approved", "Approve ho gaya") else L("Rejected", "Reject ho gaya")) }
             .addOnFailureListener { toast(ctx, it.message ?: "Fail") }
     }
 

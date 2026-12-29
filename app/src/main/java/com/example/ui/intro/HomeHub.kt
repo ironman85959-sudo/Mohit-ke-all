@@ -1,5 +1,12 @@
 package com.example.ui.intro
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,25 +34,25 @@ fun HomeHub(onStudio: () -> Unit, onGames: () -> Unit, onDreams: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Create & Play", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            Text(L("✨ All features", "✨ Saare features"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+            Text(L("All features", "Saare features"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { Intro.replay = true }.padding(6.dp))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HubCard("🎬", "Studio", Color(0xFF7C3AED), Color(0xFFEC4899), Modifier.weight(1f), onStudio)
-            HubCard("🎮", "Games", Color(0xFF0EA5E9), Color(0xFF22C55E), Modifier.weight(1f), onGames)
-            HubCard("🌟", "Dreams", Color(0xFFF59E0B), Color(0xFFEF4444), Modifier.weight(1f), onDreams)
+            HubCard(Icons.Rounded.Movie, "Studio", Color(0xFF7C3AED), Color(0xFFEC4899), Modifier.weight(1f), onStudio)
+            HubCard(Icons.Rounded.SportsEsports, "Games", Color(0xFF0EA5E9), Color(0xFF22C55E), Modifier.weight(1f), onGames)
+            HubCard(Icons.Rounded.AutoAwesome, "Dreams", Color(0xFFF59E0B), Color(0xFFEF4444), Modifier.weight(1f), onDreams)
         }
     }
 }
 
 @Composable
-private fun HubCard(emoji: String, label: String, a: Color, b: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun HubCard(icon: ImageVector, label: String, a: Color, b: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(a, b)))
             .clickable(onClick = onClick).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(emoji, fontSize = 30.sp)
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
         Text(label, color = Color.White, fontWeight = FontWeight.Bold)
     }
 }

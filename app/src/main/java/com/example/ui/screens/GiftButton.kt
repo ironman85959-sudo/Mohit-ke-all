@@ -44,7 +44,7 @@ fun GiftButton(toUid: String) {
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    OutlinedButton(onClick = { message = ""; open = true }) { Text("🎁 Gift") }
+    OutlinedButton(onClick = { message = ""; open = true }) { Text("Gift") }
     if (!open) return
     val amount = text.toLongOrNull() ?: 0L
     AlertDialog(

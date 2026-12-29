@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.PostAdd
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
@@ -234,13 +236,13 @@ private fun FiltromMainScaffold(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    UploadChoice("🎬", tr("Upload reel"), Modifier.weight(1f)) {
+                    UploadChoice(androidx.compose.material.icons.Icons.Rounded.Movie, tr("Upload reel"), Modifier.weight(1f)) {
                         showUploadSheet = false
                         clearOverlays()
                         selectedTab = 0
                         showUploadStudio = true
                     }
-                    UploadChoice("📝", tr("New post"), Modifier.weight(1f)) {
+                    UploadChoice(androidx.compose.material.icons.Icons.Rounded.PostAdd, tr("New post"), Modifier.weight(1f)) {
                         showUploadSheet = false
                         clearOverlays()
                         selectedTab = 0
@@ -551,7 +553,7 @@ private fun UploadPlusIcon() {
 }
 
 @Composable
-private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun UploadChoice(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
@@ -561,7 +563,7 @@ private fun UploadChoice(emoji: String, label: String, modifier: Modifier, onCli
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(emoji, style = MaterialTheme.typography.headlineMedium)
+        androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
         Text(label, style = MaterialTheme.typography.titleSmall)
     }
 }

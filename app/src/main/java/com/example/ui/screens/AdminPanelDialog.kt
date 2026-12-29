@@ -1,5 +1,20 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Paid
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,12 +105,16 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                 ) {
                     listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control", "Tools").forEach { t ->
                         val label = when {
-                            t == "Payments" && payPending > 0 -> "Payments 🔔$payPending"
+                            t == "Payments" && payPending > 0 -> "Payments ($payPending)"
                             t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
-                            t == "Users" && verifyReq.isNotEmpty() -> "Users 🔔${verifyReq.size}"
+                            t == "Users" && verifyReq.isNotEmpty() -> "Users (${verifyReq.size})"
                             else -> t
                         }
-                        FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(label) })
+                        FilterChip(
+                            selected = tab == t, onClick = { tab = t }, label = { Text(label) },
+                            shape = RoundedCornerShape(14.dp),
+                            leadingIcon = { androidx.compose.material3.Icon(adminIcon(t), contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -141,12 +160,12 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                                             FilterChip(
                                                 selected = u.verified,
                                                 onClick = { vm.adminSetFlag(u.id, "verified", !u.verified) },
-                                                label = { Text(if (u.id in verifyReq) "✔ Verified (requested)" else "✔ Verified") }
+                                                label = { Text(if (u.id in verifyReq) "Verified (requested)" else "Verified") }
                                             )
                                             FilterChip(
                                                 selected = u.glow,
                                                 onClick = { vm.adminSetFlag(u.id, "glow", !u.glow) },
-                                                label = { Text("✨ Glow") }
+                                                label = { Text("Glow") }
                                             )
                                             if (u.id in verifyReq) {
                                                 TextButton(onClick = { vm.adminRejectVerify(u.id) }) { Text("Reject") }
@@ -319,5 +338,24 @@ private fun AdminRow(content: @Composable androidx.compose.foundation.layout.Row
             verticalAlignment = Alignment.CenterVertically,
             content = content
         )
+    }
+}
+
+private fun adminIcon(tab: String) = with(androidx.compose.material.icons.Icons.Rounded) {
+    when (tab) {
+        "Payments" -> Payments
+        "Users" -> Group
+        "Content" -> Article
+        "Reports" -> Flag
+        "Strikes" -> Gavel
+        "Games" -> SportsEsports
+        "Economy" -> Paid
+        "Promo" -> Campaign
+        "Updates" -> SystemUpdate
+        "Storage" -> Storage
+        "Stats" -> BarChart
+        "Announce" -> Notifications
+        "Control" -> Tune
+        else -> Build
     }
 }

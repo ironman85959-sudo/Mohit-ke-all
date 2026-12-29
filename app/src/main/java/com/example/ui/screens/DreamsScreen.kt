@@ -396,7 +396,7 @@ fun DreamsScreen(
                                 ) {
                                     Text(FiltromUtils.formatTimeAgo(upd.createdAt), style = MaterialTheme.typography.labelSmall)
                                     TextButton(onClick = { vm.toggleDreamUpdateCheer(dream.id, upd) }) {
-                                        Text("${if (cheered) "👏 " else "Cheer "} (${upd.cheers.size})")
+                                        Text("${if (cheered) "" else "Cheer "} (${upd.cheers.size})")
                                     }
                                 }
                             }

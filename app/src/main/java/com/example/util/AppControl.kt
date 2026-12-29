@@ -65,7 +65,7 @@ object AppControl {
         if (blocked("maintenance")) {
             Surface(Modifier.fillMaxSize()) {
                 Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🛠 Filtrom", style = MaterialTheme.typography.headlineMedium)
+                    Text("Filtrom", style = MaterialTheme.typography.headlineMedium)
                     Text("Thodi der me wapas aayenge.", Modifier.padding(16.dp))
                 }
             }

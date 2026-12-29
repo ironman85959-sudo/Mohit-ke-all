@@ -62,7 +62,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val games by gamesFlow.collectAsStateWithLifecycle(GamesRepository.BUILTINS)
 
     var newName by remember { mutableStateOf("") }
-    var newEmoji by remember { mutableStateOf("🎮") }
+    var newEmoji by remember { mutableStateOf("") }
     var pickedHtml by remember { mutableStateOf<String?>(null) }
     var pickedLabel by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
@@ -139,7 +139,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${g.emoji} ${g.name}", fontWeight = FontWeight.Bold)
+                            Text(g.name, fontWeight = FontWeight.Bold)
                             Text(
                                 (if (g.builtin) "Built-in" else "HTML · v${g.version}") +
                                     (if (g.enabled) " · ON" else " · OFF"),

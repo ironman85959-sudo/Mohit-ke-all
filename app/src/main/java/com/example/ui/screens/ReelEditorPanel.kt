@@ -249,7 +249,7 @@ class ReelEditState {
     /** Har kept part ke shuru par chuna hua filter/effect/transition (web eas). */
     fun addEventAtEverySplit(): String? {
         val kept = keptParts()
-        if (kept.size < 2) return L("Split the video first (✂), then try this.", "Pehle video ko split karo (✂), phir ye try karo.")
+        if (kept.size < 2) return L("Split the video first (), then try this.", "Pehle video ko split karo (), phir ye try karo.")
         var n = 0
         for ((idx, p) in kept.withIndex()) {
             if (evKind == TimelineFx.KIND_TRANS && idx == 0) continue
@@ -419,7 +419,7 @@ fun ReelEditorPanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "✂ Edit · reel ${"%.1f".format(outLen)}s / 60s",
+            "Edit · reel ${"%.1f".format(outLen)}s / 60s",
             color = if (outLen > ReelEditMath.MAX_REEL_SEC + 0.5f) Color(0xFFFF6B6B) else Color.White,
             style = MaterialTheme.typography.labelLarge
         )
@@ -430,8 +430,8 @@ fun ReelEditorPanel(
             modifier = Modifier.horizontalScroll(rememberScrollState())
         ) {
             listOf(
-                "Cut" to "✂ Cut", "Effects" to "✨ Effects", "Adjust" to "🎛 Color · Motion",
-                "Screen" to "🟩 Green screen", "Layers" to "🔤 Layers"
+                "Cut" to "Cut", "Effects" to "Effects", "Adjust" to "Color · Motion",
+                "Screen" to "Green screen", "Layers" to "Layers"
             ).forEach { (key, label) ->
                 FilterChip(selected = tab == key, onClick = { tab = key }, label = { Text(label) })
             }
@@ -516,9 +516,9 @@ fun ReelEditorPanel(
 
         if (tab == "Cut") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { state.split()?.let(toast) }) { Text("✂ Split") }
+                OutlinedButton(onClick = { state.split()?.let(toast) }) { Text("Split") }
                 OutlinedButton(onClick = { state.toggleDelete()?.let(toast) }) {
-                    Text(if (selPart?.deleted == true) "↩ Restore" else "🗑 Delete part")
+                    Text(if (selPart?.deleted == true) "↩ Restore" else "Delete part")
                 }
             }
 
@@ -554,7 +554,7 @@ fun ReelEditorPanel(
                         label = { Text("${d.toInt()}s") }
                     )
                 }
-                OutlinedButton(onClick = { state.addFreeze()?.let(toast) }) { Text("❄ Freeze here") }
+                OutlinedButton(onClick = { state.addFreeze()?.let(toast) }) { Text("Freeze here") }
             }
             if (state.freezes.isNotEmpty()) {
                 Row(
@@ -565,7 +565,7 @@ fun ReelEditorPanel(
                         FilterChip(
                             selected = true,
                             onClick = { state.freezes.removeAt(i) },
-                            label = { Text("❄ ${"%.1f".format(f.t)}s · ${f.d.toInt()}s ✕") }
+                            label = { Text("${"%.1f".format(f.t)}s · ${f.d.toInt()}s ✕") }
                         )
                     }
                 }
@@ -620,9 +620,9 @@ fun ReelEditorPanel(
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
                 listOf(
-                    TimelineFx.KIND_FILTER to "🎨 Filter",
-                    TimelineFx.KIND_EFFECT to "✨ Effect",
-                    TimelineFx.KIND_TRANS to "🔀 Transition"
+                    TimelineFx.KIND_FILTER to "Filter",
+                    TimelineFx.KIND_EFFECT to "Effect",
+                    TimelineFx.KIND_TRANS to "Transition"
                 ).forEach { (k, label) ->
                     FilterChip(selected = state.evKind == k, onClick = { state.chooseEvKind(k) }, label = { Text(label) })
                 }
@@ -692,7 +692,7 @@ fun ReelEditorPanel(
                     TextButton(onClick = {
                         state.events.removeAt(state.selEvent)
                         state.selEvent = -1
-                    }) { Text(L("🗑 Remove this span", "🗑 Ye span hatao")) }
+                    }) { Text(L("Remove this span", "Ye span hatao")) }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -759,7 +759,7 @@ fun ReelEditorPanel(
                 FilterChip(
                     selected = state.moveVideo,
                     onClick = { state.moveVideo = !state.moveVideo; if (state.moveVideo) state.selectedLayer = -1 },
-                    label = { Text("🖐 Video drag/pinch") }
+                    label = { Text("Video drag/pinch") }
                 )
             }
             if (state.vkf.isNotEmpty()) {
@@ -797,7 +797,7 @@ fun ReelEditorPanel(
                             )
                         }
                     }
-                    TextButton(onClick = { state.vkf.removeAt(si) }) { Text(L("🗑 Remove this keyframe", "🗑 Ye keyframe hatao")) }
+                    TextButton(onClick = { state.vkf.removeAt(si) }) { Text(L("Remove this keyframe", "Ye keyframe hatao")) }
                 }
             }
             Text(
@@ -866,7 +866,7 @@ fun ReelEditorPanel(
                                 if (state.selectedLayer >= 0) state.moveVideo = false
                             },
                             label = {
-                                Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "🖼 Logo ${i + 1}")
+                                Text(if (l.kind == LayerKind.TEXT) "Aa ${l.text.take(10)}" else "Logo ${i + 1}")
                             }
                         )
                     }
@@ -957,7 +957,7 @@ fun ReelEditorPanel(
                     valueRange = 0f..hi
                 )
                 // ---- D3b: animation, blend, mask, filter, keyframes ----
-                Text("✨ Animation · In", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Text("Animation · In", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -1091,7 +1091,7 @@ fun ReelEditorPanel(
                         }
                         TextButton(onClick = {
                             state.updateLayer(li) { l -> l.copy(kf = l.kf.toMutableList().also { it.removeAt(lsi) }) }
-                        }) { Text(L("🗑 Remove this keyframe", "🗑 Ye keyframe hatao")) }
+                        }) { Text(L("Remove this keyframe", "Ye keyframe hatao")) }
                     }
                 }
                 val lg = layer.kf.getOrNull(state.lSel(layer))
@@ -1103,7 +1103,7 @@ fun ReelEditorPanel(
                 TextButton(onClick = {
                     state.layers.removeAt(li)
                     state.selectedLayer = -1
-                }) { Text(L("🗑 Remove layer", "🗑 Layer hatao")) }
+                }) { Text(L("Remove layer", "Layer hatao")) }
             }
         }
 

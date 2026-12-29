@@ -188,7 +188,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                             val appCtx = ctx.applicationContext
                             vm.viewModelScope.launch {
                                 val e = eco.claimTask(uid, t)
-                                Toast.makeText(appCtx, e ?: "+${t.reward} coins mil gaye 🎉", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(appCtx, e ?: "+${t.reward} coins mil gaye", Toast.LENGTH_SHORT).show()
                             }
                         }) { Text("Claim") }
                         else -> OutlinedButton(onClick = {}, enabled = false) { Text("Pending") }
@@ -245,7 +245,7 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
                         }
                         if (p.expiresAt > 0L) {
                             Text(
-                                "⏳ Limited offer · " + DateFormat.getDateInstance().format(Date(p.expiresAt)) + " tak",
+                                "Limited offer · " + DateFormat.getDateInstance().format(Date(p.expiresAt)) + " tak",
                                 style = MaterialTheme.typography.labelSmall, color = Color(0xFFE65100)
                             )
                         }
@@ -275,7 +275,7 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
                     confirm = null
                     scope.launch {
                         val e = eco.promoteReel(uid, reelId, p)
-                        Toast.makeText(ctx, e ?: L("Promotion started 🚀", "Promotion shuru ho gayi 🚀"), Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, e ?: L("Promotion started", "Promotion shuru ho gayi"), Toast.LENGTH_LONG).show()
                     }
                 }) { Text("Haan") }
             },
@@ -304,7 +304,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
     val now = System.currentTimeMillis()
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Section("🚀 Reel promotion plans") {
+        Section("Reel promotion plans") {
             Text("Jaise: 100 coins = 3 din. 'Days valid' bharoge to limited-time offer banega.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 value = pName, onValueChange = { pName = it.take(40) }, label = { Text("Plan name") },
@@ -327,7 +327,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             Button(onClick = {
                 scope.launch {
                     val e = eco.adminSavePlan(pName, pCoins.toLongOrNull() ?: 0L, pDays.toLongOrNull() ?: 0L, pValid.toIntOrNull() ?: 0)
-                    toast(e ?: L("Plan added ✔", "Plan add ho gaya ✔"))
+                    toast(e ?: L("Plan added", "Plan add ho gaya"))
                     if (e == null) { pName = ""; pCoins = "" }
                 }
             }) { Text("Add plan") }
@@ -346,7 +346,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
-        Section("📣 Active promotions") {
+        Section("Active promotions") {
             val live = promos.filter { it.active && it.endsAt > now }
             if (live.isEmpty()) Text(L("No promotion running right now.", "Abhi koi promotion nahi chal rahi."))
             live.forEach { pr ->

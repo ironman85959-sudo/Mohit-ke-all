@@ -56,7 +56,7 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
             runCatching { setForeground(getForegroundInfo()) }
             publish(jobId, folder, jobFile)
             folder.deleteRecursively()
-            done(L("Reel published ✔", "Reel publish ho gayi ✔"))
+            done(L("Reel published", "Reel publish ho gayi"))
             Result.success()
         } catch (e: CancellationException) {
             throw e

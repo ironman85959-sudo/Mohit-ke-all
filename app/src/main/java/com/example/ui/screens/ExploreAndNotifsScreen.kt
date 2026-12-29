@@ -205,7 +205,7 @@ fun ExploreScreen(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(u.userId) }
                 ) {
-                    Text("🎂 " + u.name + " · " + tr("Birthday today!"), modifier = Modifier.padding(14.dp))
+                    Text("" + u.name + " · " + tr("Birthday today!"), modifier = Modifier.padding(14.dp))
                 }
             }
         }
@@ -319,7 +319,7 @@ fun ExploreScreen(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text("♥ ${r.likes.size} · ${r.views.size} views", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text("${r.likes.size} likes · ${r.views.size} views", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -352,7 +352,7 @@ fun ExploreScreen(
                     if (p.text.isNotBlank()) {
                         Text(p.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
-                    Text("♥ ${p.likes.size} · 💬 ${p.commentsCount}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("${p.likes.size} likes · ${p.commentsCount} comments", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

@@ -666,7 +666,7 @@ private fun DirectChatConversation(
                                 if (msg.viewOnce) {
                                     if (msg.viewOnceOpened) {
                                         Text(
-                                            "👁 View-once photo opened",
+                                            "View-once photo opened",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )

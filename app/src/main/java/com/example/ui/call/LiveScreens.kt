@@ -225,7 +225,7 @@ fun LiveDialog(s: LiveState, people: Map<String, Person>, onModerate: (String) -
                 if (s.amHost && s.screen) {
                     // Apni hi screen dikhane se mirror-in-mirror ho jata hai, isliye sirf message
                     Text(
-                        L("📱 You are sharing your screen\nViewers can see your screen", "📱 You are sharing your screen\nViewers aapki screen dekh rahe hain"),
+                        L("You are sharing your screen\nViewers can see your screen", "You are sharing your screen\nViewers aapki screen dekh rahe hain"),
                         color = Color(0xFFB0B8C0), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center)
                     )

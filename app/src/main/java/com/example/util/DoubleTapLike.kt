@@ -1,5 +1,8 @@
 package com.example.util
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -50,6 +53,6 @@ fun DoubleTapLikeBox(
         }
     ) {
         content()
-        if (show) Text("❤️", fontSize = 90.sp, modifier = Modifier.align(Alignment.Center))
+        if (show) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Favorite, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFFFF3B5C), modifier = Modifier.align(Alignment.Center).size(96.dp))
     }
 }

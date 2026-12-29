@@ -82,6 +82,6 @@ fun AnnouncementBanner() {
         onDispose { listener.remove() }
     }
     if (text.isNotBlank()) {
-        Card(Modifier.fillMaxWidth()) { Text("📢 $text", Modifier.padding(14.dp)) }
+        Card(Modifier.fillMaxWidth()) { Text("$text", Modifier.padding(14.dp)) }
     }
 }

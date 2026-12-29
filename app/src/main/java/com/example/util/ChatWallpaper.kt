@@ -1,5 +1,6 @@
 package com.example.util
 
+import androidx.compose.material.icons.filled.Palette
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -127,7 +128,7 @@ object ChatWallpaper {
     @Composable
     fun Button() {
         var open by remember { mutableStateOf(false) }
-        IconButton(onClick = { open = true }) { Text("🎨") }
+        IconButton(onClick = { open = true }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Palette, contentDescription = "Wallpaper") }
         if (open) {
             AlertDialog(
                 onDismissRequest = { open = false },
@@ -175,7 +176,7 @@ object ChatWallpaper {
                     Modifier.height(120.dp).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant).clickable { use("") },
                     contentAlignment = Alignment.Center
-                ) { Text(if (active.isEmpty()) "✅ Default" else "Default") }
+                ) { Text(if (active.isEmpty()) "Default (on)" else "Default") }
             }
             items(WALLPAPERS, key = { it.id }) { w ->
                 Box(
@@ -185,9 +186,9 @@ object ChatWallpaper {
                 ) {
                     Text(
                         w.name + "\n" + when {
-                            active == w.id -> "✅"
+                            active == w.id -> "Applied"
                             w.id in owned -> "Owned"
-                            else -> "💎 ${w.price}"
+                            else -> "${w.price} diamonds"
                         },
                         color = Color.White,
                         style = MaterialTheme.typography.labelMedium,
@@ -202,7 +203,7 @@ object ChatWallpaper {
             AlertDialog(
                 onDismissRequest = { confirm = null },
                 title = { Text(w.name) },
-                text = { Text("💎 ${w.price}  ·  Balance: 💎 $diamonds") },
+                text = { Text("${w.price} diamonds  ·  Balance: $diamonds diamonds") },
                 confirmButton = {
                     TextButton(
                         enabled = !buying && diamonds >= w.price,

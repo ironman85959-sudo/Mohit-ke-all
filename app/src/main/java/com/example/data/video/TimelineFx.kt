@@ -58,9 +58,9 @@ object TimelineFx {
     const val KIND_TRANS = "t"
 
     fun kindIcon(k: String) = when (k) {
-        KIND_FILTER -> "🎨"
-        KIND_EFFECT -> "✨"
-        else -> "🔀"
+        KIND_FILTER -> "Filter"
+        KIND_EFFECT -> "Effect"
+        else -> "Transition"
     }
 
     fun namesFor(k: String) = when (k) {

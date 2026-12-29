@@ -304,7 +304,7 @@ fun ProfileScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         if (style.premium) {
-                                            Text(tr("💎 Premium"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                            Text(tr("Premium"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.background(Color(0x33FFD740), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                                         }
                                         style.badges.forEach { b ->
@@ -314,7 +314,7 @@ fun ProfileScreen(
                                     }
                                 }
                                 if (profile.streak > 0) {
-                                    Text("🔥 ${profile.streak} day dream streak", style = MaterialTheme.typography.labelSmall, color = FiltromAmber)
+                                    Text("${profile.streak} day dream streak", style = MaterialTheme.typography.labelSmall, color = FiltromAmber)
                                 }
                             }
                         }
@@ -527,7 +527,7 @@ fun ProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(reel.caption.ifBlank { "Untitled Reel" }, fontWeight = FontWeight.Bold)
-                                        Text("${reel.views.size} views · ♥ ${reel.likes.size}", style = MaterialTheme.typography.bodySmall)
+                                        Text("${reel.views.size} views · ${reel.likes.size} likes", style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (isMe) {
                                         IconButton(onClick = { vm.deleteReel(reel.id) }) {
@@ -855,33 +855,8 @@ fun SettingsScreen(
 
         // App lock
         val lockContext = androidx.compose.ui.platform.LocalContext.current
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-            Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("🔒 App lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Switch(
-                    checked = com.example.util.AppLock.enabled,
-                    onCheckedChange = {
-                        if (!com.example.util.AppLock.set(lockContext, it)) {
-                            android.widget.Toast.makeText(lockContext, "Pehle phone me screen lock lagao.", android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                )
-            }
-        }
-
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-            Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("💬 Chat lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Switch(
-                    checked = com.example.util.AppLock.chatEnabled,
-                    onCheckedChange = {
-                        if (!com.example.util.AppLock.setChat(lockContext, it)) {
-                            android.widget.Toast.makeText(lockContext, "Pehle phone me screen lock lagao.", android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                )
-            }
-        }
+        com.example.util.AppLockRow(chat = false)
+        com.example.util.AppLockRow(chat = true)
 
         // Appearance & Data
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
@@ -980,7 +955,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val pending = pendingPayments()
-                Text(if (pending > 0) "Open Admin Panel  ·  🔔 $pending payment" else "Open Admin Panel")
+                Text(if (pending > 0) "Open Admin Panel  ·  $pending payment" else "Open Admin Panel")
             }
             if (showAdminPanel) AdminPanelDialog(vm = vm, onDismiss = { showAdminPanel = false })
             AdminStorageCard(vm = vm, modifier = Modifier.fillMaxWidth())

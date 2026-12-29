@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
 import com.example.util.L
 import com.example.util.AppLang
 import com.example.util.tr
@@ -304,11 +305,17 @@ fun ProfileScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         if (style.premium) {
-                                            Text(tr("Premium"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.background(Color(0x33FFD740), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                            Row(
+                                                Modifier.background(Color(0x33FFD740), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(painterResource(com.example.R.drawable.ic_premium), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(14.dp))
+                                                Text(tr("Premium"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                         style.badges.forEach { b ->
-                                            Text(b, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                            Text(withoutEmoji(b), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                                         }
                                     }
@@ -961,6 +968,8 @@ fun SettingsScreen(
             AdminStorageCard(vm = vm, modifier = Modifier.fillMaxWidth())
         }
 
+        if (!vm.isAdmin()) AccessKeyEntry(vm)
+
         AccountSecurityCard(modifier = Modifier.fillMaxWidth())
 
         CallSettingsCard(modifier = Modifier.fillMaxWidth())
@@ -1148,3 +1157,6 @@ fun SettingsScreen(
         )
     }
 }
+
+/** Older badges saved in the database can still carry emoji. */
+private fun withoutEmoji(t: String) = t.filterNot { it.isSurrogate() || it.code in 0x2600..0x27BF || it.code == 0xFE0F }.trim()

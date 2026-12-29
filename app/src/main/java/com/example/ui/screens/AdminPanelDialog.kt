@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Tune
@@ -103,7 +104,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control", "Tools").forEach { t ->
+                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control", "Tools", "Keys").forEach { t ->
                         val label = when {
                             t == "Payments" && payPending > 0 -> "Payments ($payPending)"
                             t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
@@ -129,6 +130,10 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                 }
 
                 when (tab) {
+                    "Keys" -> {
+                        AccessKeysCard(vm = vm, modifier = Modifier.weight(1f).fillMaxWidth())
+                    }
+
                     "Payments" -> {
                         AdminPaymentsCard(vm = vm, modifier = Modifier.weight(1f).fillMaxWidth())
                     }
@@ -356,6 +361,7 @@ private fun adminIcon(tab: String) = with(androidx.compose.material.icons.Icons.
         "Stats" -> BarChart
         "Announce" -> Notifications
         "Control" -> Tune
+        "Keys" -> VpnKey
         else -> Build
     }
 }

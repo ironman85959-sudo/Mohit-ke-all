@@ -83,6 +83,7 @@ internal fun isRetiredBanner(i: StoreItem, owned: List<String>) =
         !i.imageUrl.removePrefix(BANNER_BASE).startsWith("art_") && i.id !in owned
 
 private val STARTER_PACK = listOf(
+    StoreItem(id = "pack_banner_art_purple_waves", type = "banner", name = "Purple Waves", price = 350, imageUrl = BANNER_BASE + "art_purple_waves.jpg"),
     StoreItem(id = "pack_banner_art_moon_lake", type = "banner", name = "Moon Lake", price = 300, imageUrl = BANNER_BASE + "art_moon_lake.jpg"),
     StoreItem(id = "pack_banner_art_moon_temple", type = "banner", name = "Moon Temple", price = 400, imageUrl = BANNER_BASE + "art_moon_temple.jpg"),
     StoreItem(id = "pack_banner_art_neon_city", type = "banner", name = "Neon City", price = 500, imageUrl = BANNER_BASE + "art_neon_city.jpg"),
@@ -504,7 +505,12 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 packScope.launch {
                     val repo = EconomyRepository()
                     var error: String? = null
-                    for (item in STARTER_PACK) {
+                    // old plain pack banners go out of the store
+                    for (old in storeItems.filter { it.active && isRetiredBanner(it, emptyList()) }) {
+                        error = repo.adminSaveItem(old.copy(active = false))
+                        if (error != null) break
+                    }
+                    for (item in if (error == null) STARTER_PACK else emptyList()) {
                         error = repo.adminSaveItem(item)
                         if (error != null) break
                     }

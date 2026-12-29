@@ -1,0 +1,51 @@
+// Admin access keys. NOT live yet: paste inside `match /databases/{database}/documents { ... }`
+// of the live ruleset. It only adds permissions (matches are OR'ed), nothing existing changes.
+
+function ownerAdmin() {
+  return request.auth != null && request.auth.token.email_verified == true
+    && request.auth.token.email.lower() == 'kuttabhai1222@gmail.com';
+}
+function keyAllows(p) {
+  return request.auth != null
+    && exists(/databases/$(database)/documents/keyClaims/$(request.auth.uid))
+    && keyOk(get(/databases/$(database)/documents/keyClaims/$(request.auth.uid)).data.code, p);
+}
+function keyOk(code, p) {
+  return exists(/databases/$(database)/documents/adminKeys/$(code))
+    && keyDocOk(get(/databases/$(database)/documents/adminKeys/$(code)).data, p);
+}
+function keyDocOk(k, p) {
+  return k.active == true && k.claimedBy == request.auth.uid && p in k.perms;
+}
+
+match /adminKeys/{code} {
+  allow list, create, update, delete: if ownerAdmin();
+  allow get: if request.auth != null;               // the code itself is the secret
+  allow update: if request.auth != null             // first account that enters the code takes it
+    && resource.data.active == true && resource.data.claimedBy == ''
+    && request.resource.data.claimedBy == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy']);
+}
+match /keyClaims/{uid} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+
+match /store/{id} {
+  allow update: if keyAllows('store')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'price'])
+    && request.resource.data.price >= 0;
+}
+match /games/{id} {
+  allow create: if keyAllows('games') && request.resource.data.keys().hasOnly(['enabled']);
+  allow update: if keyAllows('games')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled']);
+}
+match /reports/{id} {
+  allow read, delete: if keyAllows('reports');
+}
+match /posts/{id} {
+  allow delete: if keyAllows('content');
+}
+match /reels/{id} {
+  allow delete: if keyAllows('content');
+}

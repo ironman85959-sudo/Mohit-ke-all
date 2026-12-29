@@ -412,11 +412,13 @@ private fun ReelPlayerCard(
         }
     }
 
-    Box(
+    com.example.ui.components.DoubleTapLike(
+        liked = currentUserId in reel.likes,
+        onLike = onLike,
+        onTap = onToggleMute,
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(onClick = onToggleMute)
     ) {
         // BUG FIX (black screen): factory sirf ek baar chalta hai, isliye pehle isPlaying/muted
         // purani value pe atak jate the. Ab hamesha latest value padhte hain.

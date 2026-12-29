@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -36,7 +38,7 @@ fun DiamondIcon(size: Dp = 18.dp) {
     }
 }
 
-internal class AppTheme(val id: String, val name: String, val text: Long, val bg: Long, val font: FontFamily, val price: Long = 0, val premium: Boolean = false)
+internal class AppTheme(val id: String, val name: String, val text: Long, val bg: Long, val font: FontFamily, val price: Long = 0, val premium: Boolean = false, val bg2: Long = bg, val accent: Long = text, val wall: Boolean = false)
 
 private val SERIF = FontFamily.Serif
 private val MONO = FontFamily.Monospace
@@ -44,7 +46,7 @@ private val HAND = FontFamily.Cursive
 private val SANS = FontFamily.SansSerif
 
 // Price badlo to diamonds.rules mein bhi badlo
-internal val THEMES = listOf(
+internal val THEMES by lazy { listOf(
     AppTheme("ocean", "Ocean (free)", 0xFF06446B, 0xFFEAF7FF, SANS),
     AppTheme("paper", "Paper (free)", 0xFF3B2F20, 0xFFFFF8E7, SERIF),
     AppTheme("rose", "Rose", 0xFF8A0F45, 0xFFFFEEF4, SERIF, 20),
@@ -59,7 +61,7 @@ internal val THEMES = listOf(
     AppTheme("neon", "Neon", 0xFF00F0FF, 0xFF0C0020, MONO, premium = true),
     AppTheme("royal", "Royal", 0xFFE6D4FF, 0xFF1A0736, SERIF, premium = true),
     AppTheme("crimson", "Crimson", 0xFFFFC2C2, 0xFF210404, HAND, premium = true)
-)
+) + EXTRA_THEMES }
 
 internal class Pack(val id: String, val label: String, val rupees: Int, val diamonds: Long)
 
@@ -107,11 +109,15 @@ fun ShopTheme(uid: String, content: @Composable () -> Unit) {
     val y = MaterialTheme.typography
     val text = t?.let { Color(it.text) }
     val bg = t?.let { Color(it.bg) }
-    val f = t?.font
+    val f = AppFontChoice.current(androidx.compose.ui.platform.LocalContext.current) ?: t?.font
+    val accent = t?.let { Color(it.accent) }
+    val bg2 = t?.let { Color(it.bg2) }
     // Wrapper hamesha same rehta hai, taaki theme badalne par screen reset na ho
     MaterialTheme(
         colorScheme = if (text == null || bg == null) c else c.copy(
-            primary = text, onPrimary = bg, background = bg, surface = bg, surfaceVariant = bg,
+            primary = accent!!, onPrimary = bg, background = Color.Transparent, surface = bg.copy(alpha = 0.86f), surfaceVariant = bg2!!,
+            secondary = accent, tertiary = accent, secondaryContainer = bg2, onSecondaryContainer = text,
+            primaryContainer = bg2, onPrimaryContainer = text, outline = accent,
             surfaceContainer = bg, surfaceContainerLow = bg, surfaceContainerHigh = bg,
             onBackground = text, onSurface = text, onSurfaceVariant = text
         ),
@@ -130,6 +136,23 @@ fun ShopTheme(uid: String, content: @Composable () -> Unit) {
             labelSmall = y.labelSmall.copy(fontFamily = f)
         ),
         shapes = MaterialTheme.shapes,
-        content = content
+        content = {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().drawBehind {
+                    if (t == null) return@drawBehind
+                    drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(t.bg), Color(t.bg2))))
+                    if (t.wall) {
+                        val r = java.util.Random(t.id.hashCode().toLong())
+                        repeat(14) {
+                            drawCircle(
+                                Color(t.accent).copy(alpha = 0.16f),
+                                radius = size.width * (0.04f + r.nextFloat() * 0.18f),
+                                center = androidx.compose.ui.geometry.Offset(r.nextFloat() * size.width, r.nextFloat() * size.height)
+                            )
+                        }
+                    }
+                }
+            ) { content() }
+        }
     )
 }

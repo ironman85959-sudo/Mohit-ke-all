@@ -1086,6 +1086,7 @@ fun PostCard(
 
             // Photo Carousel
             if (post.imageUrls.isNotEmpty()) {
+                com.example.ui.components.DoubleTapLike(liked = liked, onLike = onLike) {
                 val pagerState = rememberPagerState { post.imageUrls.size }
                 Box {
                     HorizontalPager(
@@ -1120,6 +1121,7 @@ fun PostCard(
                             )
                         }
                     }
+                }
                 }
             }
 

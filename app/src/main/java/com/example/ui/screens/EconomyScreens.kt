@@ -66,7 +66,51 @@ import kotlinx.coroutines.launch
 private const val BANNER_BASE =
     "https://raw.githubusercontent.com/ironman85959-sudo/Mohit-ke-all/main/store-banners/"
 
+private val PACK_SCOPE = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
+)
+
 private val STARTER_PACK = listOf(
+    StoreItem(id = "pack_fr1", type = "banner", name = "Fest 1", price = 200, imageUrl = BANNER_BASE + "fr1.jpg"),
+    StoreItem(id = "pack_fr2", type = "banner", name = "Fest 2", price = 300, imageUrl = BANNER_BASE + "fr2.jpg"),
+    StoreItem(id = "pack_fr3", type = "banner", name = "Fest 3", price = 400, imageUrl = BANNER_BASE + "fr3.jpg"),
+    StoreItem(id = "pack_fr4", type = "banner", name = "Fest 4", price = 500, imageUrl = BANNER_BASE + "fr4.jpg"),
+    StoreItem(id = "pack_fr5", type = "banner", name = "Fest 5", price = 600, imageUrl = BANNER_BASE + "fr5.jpg"),
+    StoreItem(id = "pack_fr6", type = "banner", name = "Fest 6", price = 200, imageUrl = BANNER_BASE + "fr6.jpg"),
+    StoreItem(id = "pack_fr7", type = "banner", name = "Fest 7", price = 300, imageUrl = BANNER_BASE + "fr7.jpg"),
+    StoreItem(id = "pack_fr8", type = "banner", name = "Fest 8", price = 400, imageUrl = BANNER_BASE + "fr8.jpg"),
+    StoreItem(id = "pack_fr9", type = "banner", name = "Fest 9", price = 500, imageUrl = BANNER_BASE + "fr9.jpg"),
+    StoreItem(id = "pack_fr10", type = "banner", name = "Fest 10", price = 600, imageUrl = BANNER_BASE + "fr10.jpg"),
+    StoreItem(id = "pack_fr11", type = "banner", name = "Fest 11", price = 200, imageUrl = BANNER_BASE + "fr11.jpg"),
+    StoreItem(id = "pack_fr12", type = "banner", name = "Fest 12", price = 300, imageUrl = BANNER_BASE + "fr12.jpg"),
+    StoreItem(id = "pack_fr13", type = "banner", name = "Fest 13", price = 400, imageUrl = BANNER_BASE + "fr13.jpg"),
+    StoreItem(id = "pack_fr14", type = "banner", name = "Fest 14", price = 500, imageUrl = BANNER_BASE + "fr14.jpg"),
+    StoreItem(id = "pack_fr15", type = "banner", name = "Fest 15", price = 600, imageUrl = BANNER_BASE + "fr15.jpg"),
+    StoreItem(id = "pack_fr16", type = "banner", name = "Fest 16", price = 200, imageUrl = BANNER_BASE + "fr16.jpg"),
+    StoreItem(id = "pack_fr17", type = "banner", name = "Fest 17", price = 300, imageUrl = BANNER_BASE + "fr17.jpg"),
+    StoreItem(id = "pack_fr18", type = "banner", name = "Fest 18", price = 400, imageUrl = BANNER_BASE + "fr18.jpg"),
+    StoreItem(id = "pack_fr19", type = "banner", name = "Fest 19", price = 500, imageUrl = BANNER_BASE + "fr19.jpg"),
+    StoreItem(id = "pack_fr20", type = "banner", name = "Fest 20", price = 600, imageUrl = BANNER_BASE + "fr20.jpg"),
+    StoreItem(id = "pack_fr21", type = "banner", name = "Fest 21", price = 200, imageUrl = BANNER_BASE + "fr21.jpg"),
+    StoreItem(id = "pack_fr22", type = "banner", name = "Fest 22", price = 300, imageUrl = BANNER_BASE + "fr22.jpg"),
+    StoreItem(id = "pack_fr23", type = "banner", name = "Fest 23", price = 400, imageUrl = BANNER_BASE + "fr23.jpg"),
+    StoreItem(id = "pack_fr24", type = "banner", name = "Fest 24", price = 500, imageUrl = BANNER_BASE + "fr24.jpg"),
+    StoreItem(id = "pack_fr25", type = "banner", name = "Fest 25", price = 600, imageUrl = BANNER_BASE + "fr25.jpg"),
+    StoreItem(id = "pack_fr26", type = "banner", name = "Fest 26", price = 200, imageUrl = BANNER_BASE + "fr26.jpg"),
+    StoreItem(id = "pack_fr27", type = "banner", name = "Fest 27", price = 300, imageUrl = BANNER_BASE + "fr27.jpg"),
+    StoreItem(id = "pack_fr28", type = "banner", name = "Fest 28", price = 400, imageUrl = BANNER_BASE + "fr28.jpg"),
+    StoreItem(id = "pack_fr29", type = "banner", name = "Fest 29", price = 500, imageUrl = BANNER_BASE + "fr29.jpg"),
+    StoreItem(id = "pack_fr30", type = "banner", name = "Fest 30", price = 600, imageUrl = BANNER_BASE + "fr30.jpg"),
+    StoreItem(id = "pack_fr31", type = "banner", name = "Fest 31", price = 200, imageUrl = BANNER_BASE + "fr31.jpg"),
+    StoreItem(id = "pack_fr32", type = "banner", name = "Fest 32", price = 300, imageUrl = BANNER_BASE + "fr32.jpg"),
+    StoreItem(id = "pack_fr33", type = "banner", name = "Fest 33", price = 400, imageUrl = BANNER_BASE + "fr33.jpg"),
+    StoreItem(id = "pack_fr34", type = "banner", name = "Fest 34", price = 500, imageUrl = BANNER_BASE + "fr34.jpg"),
+    StoreItem(id = "pack_fr35", type = "banner", name = "Fest 35", price = 600, imageUrl = BANNER_BASE + "fr35.jpg"),
+    StoreItem(id = "pack_fr36", type = "banner", name = "Fest 36", price = 200, imageUrl = BANNER_BASE + "fr36.jpg"),
+    StoreItem(id = "pack_fr37", type = "banner", name = "Fest 37", price = 300, imageUrl = BANNER_BASE + "fr37.jpg"),
+    StoreItem(id = "pack_fr38", type = "banner", name = "Fest 38", price = 400, imageUrl = BANNER_BASE + "fr38.jpg"),
+    StoreItem(id = "pack_fr39", type = "banner", name = "Fest 39", price = 500, imageUrl = BANNER_BASE + "fr39.jpg"),
+    StoreItem(id = "pack_fr40", type = "banner", name = "Fest 40", price = 600, imageUrl = BANNER_BASE + "fr40.jpg"),
     StoreItem(id = "pack_theme_midnight", type = "theme", name = "Midnight", price = 100, c1 = "#0F0C29", c2 = "#302B63", accent = "#FFD740", premium = true),
     StoreItem(id = "pack_theme_mango", type = "theme", name = "Mango", price = 100, c1 = "#F7971E", c2 = "#FFD200", accent = "#3A1C00", premium = true),
     StoreItem(id = "pack_theme_mint", type = "theme", name = "Mint", price = 150, c1 = "#11998E", c2 = "#38EF7D", accent = "#FFFFFF", premium = true),
@@ -463,7 +507,8 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
 
         // ===== 2. Store items =====
         Section("🎨 Starter pack: 20 banners + 20 premium themes") {
-            val packScope = rememberCoroutineScope()
+            // Screen se hat jane par bhi upload chalta rahe
+            val packScope = PACK_SCOPE
             val packCtx = LocalContext.current.applicationContext
             Button(onClick = {
                 packScope.launch {

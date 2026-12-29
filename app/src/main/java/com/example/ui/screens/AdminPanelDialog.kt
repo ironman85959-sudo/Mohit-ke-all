@@ -104,7 +104,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control", "Tools", "Keys").forEach { t ->
+                    listOf("Payments", "Users", "Content", "Reports", "Strikes", "Games", "Economy", "Promo", "Updates", "Storage", "Stats", "Announce", "Control", "Tools", "Keys", "Airdrop").forEach { t ->
                         val label = when {
                             t == "Payments" && payPending > 0 -> "Payments ($payPending)"
                             t == "Reports" && reports.isNotEmpty() -> "Reports (${reports.size})"
@@ -274,6 +274,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
                         }
                     }
 
+                    "Airdrop" -> AdminAirdrop(users, Modifier.weight(1f).fillMaxWidth())
                     "Tools" -> AdminTools(users, Modifier.weight(1f).fillMaxWidth())
 
                     "Stats" -> AdminStats(Modifier.weight(1f).fillMaxWidth())

@@ -269,7 +269,7 @@ private fun FiltromMainScaffold(
             topBar = {
                 if (selectedTab != 1 && !showSettings && !showGames && otherProfileUid == null) {
                     TopAppBar(
-                        title = { FiltromWordmark() },
+                        title = { Row(verticalAlignment = Alignment.CenterVertically) { FiltromWordmark(); AirdropBox() } },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),

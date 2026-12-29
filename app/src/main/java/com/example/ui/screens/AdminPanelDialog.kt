@@ -90,7 +90,7 @@ fun AdminPanelDialog(vm: FiltromViewModel, onDismiss: () -> Unit) {
     val q = query.trim().lowercase()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface.copy(alpha = 1f)) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

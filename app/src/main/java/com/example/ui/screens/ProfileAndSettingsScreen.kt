@@ -1014,7 +1014,6 @@ fun SettingsScreen(
                 confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } }
             )
         }
-        FontPickerButton()
         InviteButton()
         val historyContext = androidx.compose.ui.platform.LocalContext.current
         var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

@@ -182,7 +182,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface.copy(alpha = 1f)) {
             Column(Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -207,7 +207,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Banners", "Themes", "Wallpapers", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
+                    listOf("Banners", "Themes", "Wallpapers", "Fonts", "Diamonds", "Earn", "Promote", "Coupon", "Leaderboard").forEach { t ->
                         FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t) })
                     }
                 }
@@ -215,6 +215,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
 
                 when (tab) {
                     "Earn" -> EarnTab(eco = eco, vm = vm, uid = uid, modifier = Modifier.weight(1f))
+                    "Fonts" -> FontShop(Modifier.weight(1f).fillMaxWidth())
                     "Wallpapers" -> com.example.util.ChatWallpaper.Grid(Modifier.weight(1f).fillMaxWidth())
                     "Diamonds" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(L("Buy diamonds and get app themes here.", "Diamonds kharido aur app themes yahan se lo."))

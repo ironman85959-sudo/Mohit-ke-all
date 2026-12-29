@@ -20,17 +20,34 @@ service cloud.firestore {
   function isMember(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.members; }
   function isGAdmin(g) { return request.auth.uid in get(/databases/$(db)/documents/groups/$(g)).data.admins; }
 
+  function selfSafe() {
+    let n = request.resource.data;
+    let o = resource.data;
+    return (o.get('minor', false) != true || n.get('minor', false) == true)
+      && n.get('verified', false) == o.get('verified', false)
+      && (n.get('suspended', false) == o.get('suspended', false) || n.get('suspended', false) == true)
+      && n.get('strikes', 0) >= o.get('strikes', 0)
+      && (!keys().hasAny(['strikeAt']) || n.get('strikes', 0) > o.get('strikes', 0));
+  }
+
   function onlyMine(f) {
     let a = resource.data.get(f, []).toSet();
     let b = request.resource.data.get(f, []).toSet();
     return a.difference(b).hasOnly([request.auth.uid]) && b.difference(a).hasOnly([request.auth.uid]);
   }
 
+  function canReach(p) {
+    return p == request.auth.uid
+      || !exists(/databases/$(db)/documents/users/$(p))
+      || get(/databases/$(db)/documents/users/$(p)).data.get('minor', false) != true
+      || request.auth.uid in get(/databases/$(db)/documents/users/$(p)).data.get('following', []);
+  }
+
   // ---------- users ----------
   match /users/{u} {
     allow read: if ok();
     allow create: if live() && u == request.auth.uid && (admin() || request.resource.data.get('verified', false) == false);
-    allow update: if live() && (u == request.auth.uid || admin()
+    allow update: if live() && ((u == request.auth.uid && selfSafe()) || admin()
       || keys().hasOnly(['requested','approved','followers','req','reqs','updatedAt']));
     allow delete: if ok() && (admin() || (u == request.auth.uid && resource.data.get('suspended', false) == false && resource.data.get('strikes', 0) < 2));
   }
@@ -87,7 +104,8 @@ service cloud.firestore {
       allow read: if ok() && request.auth.uid in c.split('_');
       allow create: if live() && request.auth.uid in c.split('_')
         && request.resource.data.get('from', request.resource.data.get('senderId','')) == request.auth.uid
-        && clean(request.resource.data.get('text',''));
+        && clean(request.resource.data.get('text',''))
+        && canReach(c.split('_')[0]) && canReach(c.split('_')[1]);
       allow update: if live() && request.auth.uid in c.split('_')
         && keys().hasOnly(['r','vo','seen','reactions','viewOnceOpened']);
       allow delete: if ok() && request.auth.uid in c.split('_');
@@ -178,6 +196,10 @@ service cloud.firestore {
     allow create: if live() && request.resource.data.host == request.auth.uid
       && request.auth.uid in request.resource.data.members
       && request.resource.data.members.size() <= 12
+      && (request.resource.data.get('gid', '') == ''
+        ? request.resource.data.members.size() == 2
+          && canReach(request.resource.data.members[0]) && canReach(request.resource.data.members[1])
+        : request.resource.data.members.hasOnly(get(/databases/$(db)/documents/groups/$(request.resource.data.gid)).data.members))
       && request.resource.data.joined.size() <= 1;
     allow read: if ok() && (request.auth.uid in resource.data.members || request.auth.uid in resource.data.ring);
     allow update: if live() && request.auth.uid in resource.data.members
@@ -346,6 +368,21 @@ service cloud.firestore {
         && d.coins == r.coins + cl.reward;
     }
 
+    function ecoRedeemWalletOk(uid) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let rid = d.lastRedeem;
+      let rq = getAfter(/databases/$(db)/documents/redeemRequests/$(rid)).data;
+      return d.diff(r).affectedKeys().hasOnly(['coins', 'lastRedeem', 'updatedAt'])
+        && rid is string
+        && !exists(/databases/$(db)/documents/redeemRequests/$(rid))
+        && existsAfter(/databases/$(db)/documents/redeemRequests/$(rid))
+        && rq.uid == uid
+        && rq.status == 'pending'
+        && d.coins == r.coins - rq.coins
+        && d.coins >= 0;
+    }
+
     function ecoPromoWalletOk(uid) {
       let d = request.resource.data;
       let r = resource.data;
@@ -369,6 +406,7 @@ service cloud.firestore {
         && request.resource.data.owned.size() == 0;
       allow create, update, delete: if ecoIsAdmin();
       allow update: if ecoSigned() && request.auth.uid == uid && ecoTaskWalletOk(uid);
+      allow update: if ecoSigned() && request.auth.uid == uid && ecoRedeemWalletOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoPurchaseOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoCouponWalletOk(uid);
       allow update: if ecoSigned() && request.auth.uid == uid && ecoPromoWalletOk(uid);
@@ -458,6 +496,27 @@ service cloud.firestore {
       allow delete: if ecoIsAdmin();
     }
 
+    match /redeemOffers/{oid} {
+      allow read: if ecoSigned();
+      allow write: if ecoIsAdmin();
+    }
+
+    match /redeemRequests/{rid} {
+      allow get, list: if ecoSigned() && (ecoIsAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if ecoSigned()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'offerId', 'rupees', 'coins', 'status', 'code', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.code == ''
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.active == true
+        && (get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt == 0
+            || get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.expiresAt > request.time.toMillis())
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.coins == request.resource.data.coins
+        && get(/databases/$(db)/documents/redeemOffers/$(request.resource.data.offerId)).data.rupees == request.resource.data.rupees
+        && getAfter(/databases/$(db)/documents/wallets/$(request.auth.uid)).data.lastRedeem == rid;
+      allow update, delete: if ecoIsAdmin();
+    }
+
     match /promoPlans/{pid} {
       allow read: if ecoSigned();
       allow write: if ecoIsAdmin();
@@ -515,8 +574,7 @@ service cloud.firestore {
              && request.auth.token.email_verified == true;
     }
     function prices() {
-      return {'rose':20,'forest':20,'matrix':30,'sunset':30,'lavender':40,'ice':40,'coffee':50,'candy':50,'midnight':60,'mango':60,'mint':60,'berry':70,'flame':70,'steel':70,'peacock':80,'blush':80,'galaxy':90,'sand':90,'aurora':100,'cherry':100,'ocean2':120,'grape':120,'lime':150,'cyber':180,'snow':200,
-        'wp_ocean':15,'wp_sunset':15,'wp_mint':15,'wp_galaxy':40,'wp_candy':20,'wp_lavender':20,'wp_forest':20,'wp_sky':15,'wp_rose':25,'wp_peach':20,'wp_midnight':40,'wp_aurora':50,'wp_lava':40,'wp_gold':80,'wp_emerald':40,'wp_ruby':30,'wp_sapphire':30,'wp_coffee':25,'wp_neon':60,'wp_cyber':60,'wp_sakura':35,'wp_desert':25,'wp_storm':25,'wp_space':50,'wp_berry':35,'wp_lime':25,'wp_coral':30,'wp_ice':35,'wp_wine':30,'wp_royal':80};
+      return {'rose':20,'forest':20,'matrix':30,'sunset':30,'lavender':40,'ice':40,'coffee':50,'candy':50,'midnight':60,'mango':60,'mint':60,'berry':70,'flame':70,'steel':70,'peacock':80,'blush':80,'galaxy':90,'sand':90,'aurora':100,'cherry':100,'ocean2':120,'grape':120,'lime':150,'cyber':180,'snow':200,'wp_ocean':15,'wp_sunset':15,'wp_mint':15,'wp_galaxy':40,'wp_candy':20,'wp_lavender':20,'wp_forest':20,'wp_sky':15,'wp_rose':25,'wp_peach':20,'wp_midnight':40,'wp_aurora':50,'wp_lava':40,'wp_gold':80,'wp_emerald':40,'wp_ruby':30,'wp_sapphire':30,'wp_coffee':25,'wp_neon':60,'wp_cyber':60,'wp_sakura':35,'wp_desert':25,'wp_storm':25,'wp_space':50,'wp_berry':35,'wp_lime':25,'wp_coral':30,'wp_ice':35,'wp_wine':30,'wp_royal':80,'t1':20,'t2':40,'t3':60,'t4':80,'t5':20,'t6':40,'t7':60,'t8':80,'t9':20,'t10':40,'t11':60,'t12':80,'t13':20,'t14':40,'t15':60,'t16':80,'t17':20,'t18':40,'t19':60,'t20':80,'t21':20,'t22':40,'t23':60,'t24':80,'t25':20,'t26':40,'t27':60,'t28':80,'t29':20,'t30':40,'t31':60,'t32':80,'t33':20,'t34':40,'t35':60,'t36':80,'t37':20,'t38':40,'t39':60,'t40':80,'w1':30,'w2':50,'w3':70,'w4':90,'w5':30,'w6':50,'w7':70,'w8':90,'w9':30,'w10':50,'w11':70,'w12':90,'w13':30,'w14':50,'w15':70,'w16':90,'w17':30,'w18':50,'w19':70,'w20':90,'w21':30,'w22':50,'w23':70,'w24':90,'w25':30,'w26':50,'w27':70,'w28':90,'w29':30,'w30':50,'w31':70,'w32':90,'w33':30,'w34':50,'w35':70,'w36':90,'w37':30,'w38':50,'w39':70,'w40':90,'font_amaticsc':25,'font_lobster':30,'font_pacifico':30,'font_righteous':40,'font_bebasneue':40};
     }
     match /dwallets/{uid} {
       allow read: if shopAdmin() || (request.auth != null && request.auth.uid == uid);
@@ -596,7 +654,7 @@ service cloud.firestore {
         && request.resource.data.owned == resource.data.owned.concat(
              [getAfter(/databases/$(db)/documents/dwallets/$(uid)).data.lastBanner]);
     }
-
+  
     // ===== GIFTS =====
     function walletPath(col, u) { return /databases/$(db)/documents/$(col)/$(u); }
     function giftWalletOk(col, kind, u) {
@@ -629,7 +687,7 @@ service cloud.firestore {
     }
     match /wallets/{gu} { allow update: if live() && giftWalletOk('wallets', 'coins', gu); }
     match /dwallets/{gu} { allow update: if live() && giftWalletOk('dwallets', 'diamonds', gu); }
-
+  
     // ===== INVITE REWARD =====
     function refWallet(u, ref) {
       let a = get(/databases/$(db)/documents/wallets/$(u)).data;
@@ -658,5 +716,70 @@ service cloud.firestore {
           || (request.resource.data.lastRef == request.auth.uid
               && getAfter(/databases/$(db)/documents/referrals/$(request.auth.uid)).data.inviter == ru));
     }
-  }
+  
+    // ===== Font khareedna (coins) =====
+    function fontCoins() { return {'font_poppins':200,'font_comicneue':200,'font_kalam':300,'font_courgette':300,'font_satisfy':400,'font_shadowsintolight':400}; }
+    function fontBuyOk() {
+      let d = request.resource.data;
+      let owned = resource.data.get('owned', []);
+      let id = d.owned[owned.size()];
+      return d.diff(resource.data).affectedKeys().hasOnly(['coins', 'owned', 'updatedAt'])
+        && d.owned == owned.concat([id]) && !(id in owned) && id in fontCoins()
+        && d.coins == resource.data.coins - fontCoins()[id] && d.coins >= 0;
+    }
+    match /wallets/{uid} {
+      allow update: if request.auth != null && request.auth.uid == uid && fontBuyOk();
+    }
+
+    // ===== Admin access keys =====
+function ownerAdmin() {
+  return request.auth != null && request.auth.token.email_verified == true
+    && request.auth.token.email.lower() == 'kuttabhai1222@gmail.com';
+}
+function keyAllows(p) {
+  return request.auth != null
+    && exists(/databases/$(db)/documents/keyClaims/$(request.auth.uid))
+    && keyOk(get(/databases/$(db)/documents/keyClaims/$(request.auth.uid)).data.code, p);
+}
+function keyOk(code, p) {
+  return exists(/databases/$(db)/documents/adminKeys/$(code))
+    && keyDocOk(get(/databases/$(db)/documents/adminKeys/$(code)).data, p);
+}
+function keyDocOk(k, p) {
+  return k.active == true && k.claimedBy == request.auth.uid && p in k.perms;
+}
+
+match /adminKeys/{code} {
+  allow list, create, update, delete: if ownerAdmin();
+  allow get: if request.auth != null;               // the code itself is the secret
+  allow update: if request.auth != null             // first account that enters the code takes it
+    && resource.data.active == true && resource.data.claimedBy == ''
+    && request.resource.data.claimedBy == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy']);
+}
+match /keyClaims/{uid} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+
+match /store/{id} {
+  allow update: if keyAllows('store')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'price'])
+    && request.resource.data.price >= 0;
+}
+match /games/{id} {
+  allow create: if keyAllows('games') && request.resource.data.keys().hasOnly(['enabled']);
+  allow update: if keyAllows('games')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled']);
+}
+match /reports/{id} {
+  allow read, delete: if keyAllows('reports');
+}
+match /posts/{id} {
+  allow delete: if keyAllows('content');
+}
+match /reels/{id} {
+  allow delete: if keyAllows('content');
+}
+
+}
 }

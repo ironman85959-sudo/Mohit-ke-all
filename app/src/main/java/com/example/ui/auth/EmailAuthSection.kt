@@ -39,6 +39,8 @@ fun EmailAuthSection(
 ) {
     val scope = rememberCoroutineScope()
     var signUp by remember { mutableStateOf(false) }
+    var wizard by remember { mutableStateOf(false) }
+    if (wizard) SignupWizard(onClose = { wizard = false }, onSignedIn = onSignedIn)
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -120,7 +122,7 @@ fun EmailAuthSection(
             )
         }
 
-        TextButton(onClick = { signUp = !signUp; onError(null); info = null }, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = { wizard = true; onError(null); info = null }, modifier = Modifier.fillMaxWidth()) {
             Text(if (signUp) "I already have an account" else "Create a new account")
         }
 

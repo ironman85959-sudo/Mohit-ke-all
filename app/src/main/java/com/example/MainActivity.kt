@@ -29,12 +29,15 @@ class MainActivity : ComponentActivity() {
         com.example.util.AppLang.load(this)
         com.example.util.AppLock.load(this)
         com.example.util.Interests.load(this)
-        com.example.ui.components.initAds(this)
+        // Ads pehli screen ke baad shuru hon, taaki app jaldi khule
+        window.decorView.postDelayed({ com.example.ui.components.initAds(applicationContext) }, 2000)
         if (savedInstanceState == null) AppLinks.handle(intent?.data)
         setContent {
             com.example.ui.intro.IntroGate {
-                com.example.util.AppLock.Gate {
-                    com.example.ui.auth.AgeGate { FiltromRootApp() }
+                com.example.ui.auth.AgeGate {
+                    com.example.ui.auth.BirthdayGate {
+                        com.example.util.AppLock.Gate { FiltromRootApp() }
+                    }
                 }
             }
         }

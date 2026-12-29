@@ -887,6 +887,7 @@ class FiltromViewModel(
 
     fun markReelViewed(reel: ReelItem) {
         com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
+        com.example.data.local.WatchHistory.add(context, reel.id, reel.authorName, reel.videoUrl)
         viewModelScope.launch { feedRepo.markReelViewed(reel) }
         if (reel.userId != currentUserId) bumpTask("reels")
     }

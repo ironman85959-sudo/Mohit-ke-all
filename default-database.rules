@@ -798,7 +798,18 @@ match /reels/{id} {
     match /airdrops/{id} {
       allow read: if request.auth != null && (admin() || resource.data.to == request.auth.uid);
       allow create, delete: if admin();
+      // admin approves or rejects a paid drop
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'utr', 'expiresAt']);
+      // receiver sends the UTR of a paid drop
       allow update: if live() && resource.data.to == request.auth.uid && resource.data.claimed == false
+        && resource.data.get('price', 0) > 0 && resource.data.get('paid', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['utr'])
+        && request.resource.data.utr.matches('^[0-9]{12}$');
+      // receiver opens it: paid if it has a price, and not expired
+      allow update: if live() && resource.data.to == request.auth.uid && resource.data.claimed == false
+        && (resource.data.get('price', 0) == 0 || resource.data.get('paid', false) == true)
+        && (resource.data.get('expiresAt', 0) == 0 || request.time.toMillis() < resource.data.get('expiresAt', 0))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
         && request.resource.data.claimed == true
         && dropTaken(id, 'wallets', 'coins', 'items') && dropTaken(id, 'dwallets', 'diamonds', 'ditems');

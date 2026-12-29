@@ -51,7 +51,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 
 /** Saare payment isi UPI ID par aate hain. */
-private const val UPI_ID = "8595945771.wallet@phonepe"
+internal const val UPI_ID = "8595945771.wallet@phonepe"
 
 private val GEM_BRUSH = Brush.linearGradient(listOf(Color(0xFF3A1F9E), Color(0xFF7B55F0), Color(0xFF1FA9C4)))
 
@@ -265,7 +265,7 @@ private fun PayBlock(vm: FiltromViewModel, p: Pack, open: Boolean, onOpen: () ->
 }
 
 @Composable
-private fun UpiQr(link: String) {
+internal fun UpiQr(link: String) {
     val bmp = remember(link) {
         val m = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 480, 480)
         val px = IntArray(480 * 480) { i ->

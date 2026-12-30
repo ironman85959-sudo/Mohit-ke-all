@@ -20,4 +20,15 @@ await t('wallet without claim blocked', () => no(updateDoc(doc(db('u1'),'wallets
 await t('claimed without reward blocked', () => no(updateDoc(doc(db('u1'),'airdrops/a'), { claimed:true })));
 await t('user cannot create drop', () => no(setDoc(doc(db('u1'),'airdrops/z'), drop)));
 await t('admin can drop', () => ok(setDoc(doc(db('adm','kuttabhai1222@gmail.com'),'airdrops/z'), drop)));
+const paid = { ...drop, price:29, paid:false, utr:'', expiresAt:0 };
+const put = d => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(),'airdrops/a'), d));
+const adm = () => db('adm','kuttabhai1222@gmail.com');
+await t('unpaid drop cannot open', async () => { await put(paid); await no(claim('u1',150,5)); });
+await t('paid drop opens', async () => { await put({ ...paid, paid:true }); await ok(claim('u1',150,5)); });
+await t('expired drop blocked', async () => { await put({ ...drop, expiresAt:1000 }); await no(claim('u1',150,5)); });
+await t('utr accepted', async () => { await put(paid); await ok(updateDoc(doc(db('u1'),'airdrops/a'), { utr:'123456789012' })); });
+await t('user cannot mark paid', async () => { await put(paid); await no(updateDoc(doc(db('u1'),'airdrops/a'), { paid:true })); });
+await t('admin approves', async () => { await put(paid); await ok(updateDoc(doc(adm(),'airdrops/a'), { paid:true })); });
+for (const pack of ['combo','gold','d50']) await t('purchase '+pack, () => ok(setDoc(doc(db('u1'),'purchases/123456789012'), { uid:'u1', name:'n', pack, status:'pending', at: ts() })));
+await t('unknown pack blocked', () => no(setDoc(doc(db('u1'),'purchases/123456789012'), { uid:'u1', name:'n', pack:'x', status:'pending', at: ts() })));
 await env.cleanup(); console.log('failed',bad); process.exit(bad?1:0);

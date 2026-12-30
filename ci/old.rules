@@ -781,5 +781,45 @@ match /reels/{id} {
   allow delete: if keyAllows('content');
 }
 
+
+    // ===== Airdrop =====
+    function dropOk(uid, money, key) {
+      let id = request.resource.data.lastDrop;
+      let g = get(/databases/$(db)/documents/airdrops/$(id)).data;
+      return g.to == uid && g.claimed == false
+        && getAfter(/databases/$(db)/documents/airdrops/$(id)).data.claimed == true
+        && request.resource.data.get(money, 0) == (resource == null ? 0 : resource.data.get(money, 0)) + g[money]
+        && request.resource.data.get('owned', []) == (resource == null ? [] : resource.data.get('owned', [])).concat(g[key]);
+    }
+    function dropTaken(id, col, money, key) {
+      return (resource.data[money] == 0 && resource.data[key].size() == 0)
+        || getAfter(/databases/$(db)/documents/$(col)/$(request.auth.uid)).data.lastDrop == id;
+    }
+    match /airdrops/{id} {
+      allow read: if request.auth != null && (admin() || resource.data.to == request.auth.uid);
+      allow create, delete: if admin();
+      allow update: if live() && resource.data.to == request.auth.uid && resource.data.claimed == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
+        && request.resource.data.claimed == true
+        && dropTaken(id, 'wallets', 'coins', 'items') && dropTaken(id, 'dwallets', 'diamonds', 'ditems');
+    }
+    match /wallets/{uid} {
+      allow create: if live() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['coins', 'owned', 'lastDrop', 'updatedAt'])
+        && dropOk(uid, 'coins', 'items');
+      allow update: if live() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins', 'owned', 'lastDrop', 'updatedAt'])
+        && request.resource.data.lastDrop != resource.data.get('lastDrop', '')
+        && dropOk(uid, 'coins', 'items');
+    }
+    match /dwallets/{uid} {
+      allow create: if live() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['diamonds', 'owned', 'lastDrop'])
+        && dropOk(uid, 'diamonds', 'ditems');
+      allow update: if live() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['diamonds', 'owned', 'lastDrop'])
+        && request.resource.data.lastDrop != resource.data.get('lastDrop', '')
+        && dropOk(uid, 'diamonds', 'ditems');
+    }
 }
 }

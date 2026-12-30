@@ -13,7 +13,8 @@ import org.json.JSONArray
 
 /**
  * On-device translation for the app's own English texts (assets/ui_strings.json).
- * Only those texts are translated, never what people write. The language file downloads once.
+ * Only those texts are translated, never what people write. Most languages ship inside the app
+ * (assets/i18n); any other one downloads its file once.
  */
 object AutoText {
     private var known = emptySet<String>()
@@ -45,6 +46,12 @@ object AutoText {
         }
     }
 
+    /** Translations shipped inside the APK (assets/i18n). Empty if this language has none. */
+    private fun bundled(context: Context, code: String): Map<String, String> = runCatching {
+        val o = org.json.JSONObject(context.assets.open("i18n/$code.json").bufferedReader().use { it.readText() })
+        buildMap { o.keys().forEach { put(it, o.getString(it)) } }
+    }.getOrDefault(emptyMap())
+
     fun use(context: Context, code: String) {
         init(context)
         translator?.close()
@@ -56,6 +63,13 @@ object AutoText {
         pending.clear()
         misses.clear()
         if (code == "en" || code == "hing") return
+        val inside = bundled(context, code)
+        if (inside.isNotEmpty()) {
+            lang = code
+            cache.putAll(inside)
+            ready = true
+            return
+        }
         val target = TranslateLanguage.fromLanguageTag(code) ?: return
         lang = code
         val saved = context.applicationContext.getSharedPreferences("mt_$code", Context.MODE_PRIVATE)

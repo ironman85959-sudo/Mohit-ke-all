@@ -1,0 +1,44 @@
+name: Translate app text
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Telugu is not in this model; the app downloads it on the phone instead
+        lang: [hi, es, id, bn, fr, pt, de, ar, ru, ur, ta, mr, ja]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: |
+          pip install -q torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2" transformers==4.44.2 ctranslate2==4.4.0 sentencepiece==0.2.0
+      - run: ct2-transformers-converter --model facebook/m2m100_1.2B --output_dir m2m --quantization int8
+      - run: python tools/translate_ui.py ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'i18n-${{ matrix.lang }}', path: '${{ matrix.lang }}.json' }
+  commit:
+    needs: translate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'i18n-*', path: app/src/main/assets/i18n, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add app/src/main/assets/i18n
+          git commit -m "Built-in translations"
+          git pull --rebase && git push
+          gh workflow run build-release.yml --ref main

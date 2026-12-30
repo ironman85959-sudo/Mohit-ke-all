@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.AddCircleOutline
@@ -966,12 +968,22 @@ fun ReelStudioDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        // Android 14+ drew the dialog under the system bars and cut off its bottom
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0E1222)) {
+                val quickLayer = if (overlayText.isNotBlank()) {
+                    EditLayer(
+                        id = -1L, kind = LayerKind.TEXT, text = overlayText.take(60), fontKey = "Bold",
+                        stroke = true, size = LayerRenderer.defaultTextSize(overlayText.take(60), "Bold"),
+                        start = 0f, end = 100000f, y = 0.8f
+                    )
+                } else null
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -988,13 +1000,6 @@ fun ReelStudioDialog(
                 }
 
                 // Preview + Vector Drawing Board (9:16, export jaisa frame)
-                val quickLayer = if (overlayText.isNotBlank()) {
-                    EditLayer(
-                        id = -1L, kind = LayerKind.TEXT, text = overlayText.take(60), fontKey = "Bold",
-                        stroke = true, size = LayerRenderer.defaultTextSize(overlayText.take(60), "Bold"),
-                        start = 0f, end = 100000f, y = 0.8f
-                    )
-                } else null
                 val allLayers = listOfNotNull(quickLayer) + editState.layers
                 val srcPlayhead = editState.playhead
                 val outTime = ReelEditMath.toOutputTime(
@@ -1390,6 +1395,7 @@ fun ReelStudioDialog(
                     }
                 }
 
+            }
                 Button(
                     onClick = {
                         val uri = videoUri
@@ -1481,12 +1487,12 @@ fun ReelStudioDialog(
                         }
                     },
                     enabled = !publishing,
-                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("publish_reel_button")
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(52.dp).testTag("publish_reel_button")
                 ) {
                     Text(
                         when {
                             publishing -> L("Starting…", "Shuru ho rahi hai…")
-                            else -> "Publish Reel"
+                            else -> "Upload Reel"
                         }
                     )
                 }

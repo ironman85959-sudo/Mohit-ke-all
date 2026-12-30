@@ -14,7 +14,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +43,7 @@ private suspend fun deleteAll(refs: List<DocumentReference>): String {
         part.forEach { b.delete(it) }
         b.commit().await()
     }
-    return "${refs.size} delete ho gaye"
+    return com.example.util.L("${refs.size} deleted", "${refs.size} delete ho gaye")
 }
 
 private suspend fun giveAll(users: List<UserProfile>, collection: String, field: String, amount: Long): String {
@@ -105,7 +105,7 @@ fun AdminTools(users: List<UserProfile>, modifier: Modifier = Modifier) {
     fun run(block: suspend () -> String) {
         if (busy) return
         busy = true
-        result = "Ruko…"
+        result = com.example.util.L("Please wait…", "Ruko…")
         scope.launch {
             result = try {
                 block()
@@ -131,7 +131,7 @@ fun AdminTools(users: List<UserProfile>, modifier: Modifier = Modifier) {
         OutlinedButton(onClick = {
             result = users.map { u -> u to users.count { u.id in it.following } }.sortedByDescending { it.second }.take(20)
                 .mapIndexed { i, p -> "${i + 1}. ${p.first.name}: ${p.second}" }.joinToString("\n")
-        }) { Text("5. Sabse zyada followers") }
+        }) { Text(com.example.util.L("5. Most followers", "5. Sabse zyada followers")) }
         OutlinedButton(onClick = { run { paymentSummary() } }) { Text(com.example.util.L("6. Payment summary", "6. Payments ka hisaab")) }
         OutlinedButton(onClick = {
             confirm = com.example.util.L("Delete all stories older than 24 hours?", "24 ghante se purani saari stories delete karni hain?") to {
@@ -157,7 +157,7 @@ fun AdminTools(users: List<UserProfile>, modifier: Modifier = Modifier) {
             OutlinedButton(onClick = { run { userInfo(u, users) } }) { Text("8. Poori jaankari") }
             OutlinedButton(onClick = {
                 confirm = com.example.util.L("Delete all posts and reels of @${u.name}? They cannot be restored.", "@${u.name} ke saare posts aur reels delete karne hain? Wapas nahi aayenge.") to { deleteAll(contentRefs(u.id)) }
-            }) { Text("9. Saare posts aur reels delete") }
+            }) { Text(com.example.util.L("9. Delete all posts and reels", "9. Saare posts aur reels delete")) }
             OutlinedButton(onClick = {
                 confirm = com.example.util.L("Reset today's task claims of @${u.name}?", "@${u.name} ke aaj ke task claims reset karne hain?") to {
                     val today = EconomyRepository.today()
@@ -185,10 +185,10 @@ fun AdminTools(users: List<UserProfile>, modifier: Modifier = Modifier) {
     confirm?.let { (title, action) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Pakka?") },
+            title = { Text(com.example.util.L("Are you sure?", "Pakka?")) },
             text = { Text(title) },
-            confirmButton = { TextButton(onClick = { confirm = null; run(action) }) { Text("Haan") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Nahi") } }
+            confirmButton = { TextButton(onClick = { confirm = null; run(action) }) { Text(com.example.util.L("Yes", "Haan")) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(com.example.util.L("No", "Nahi")) } }
         )
     }
 }

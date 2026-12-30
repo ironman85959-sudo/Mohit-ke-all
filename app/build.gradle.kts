@@ -17,8 +17,8 @@ android {
     applicationId = "com.filtrom.social"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "2.1"
+    versionCode = 13
+    versionName = "2.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -84,6 +84,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
   implementation("com.google.android.gms:play-services-ads:24.4.0")
   implementation(platform(libs.androidx.compose.bom))

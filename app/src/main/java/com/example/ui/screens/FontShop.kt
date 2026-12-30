@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
+import com.example.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +73,7 @@ fun FontShop(modifier: Modifier = Modifier) {
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("Coins: $coins   Diamonds: $diamonds")
-            TextButton(onClick = { AppFontChoice.set(context, "") }) { Text("Default font lagao") }
+            TextButton(onClick = { AppFontChoice.set(context, "") }) { Text(com.example.util.L("Use default font", "Default font lagao")) }
         }
         val sections = listOf(
             "Simple (coins)" to COIN_FONTS.keys.toList(),
@@ -92,7 +93,7 @@ fun FontShop(modifier: Modifier = Modifier) {
                         }
                         when {
                             active == "f_$name" -> Text(com.example.util.L("In use", "Laga hai"))
-                            owns -> Button(onClick = { AppFontChoice.set(context, "f_$name") }) { Text("Lagao") }
+                            owns -> Button(onClick = { AppFontChoice.set(context, "f_$name") }) { Text(com.example.util.L("Apply", "Lagao")) }
                             name in PREMIUM_FONTS -> Text("Premium only")
                             else -> Button(onClick = { buy = name }) {
                                 Text(COIN_FONTS[name]?.let { "$it coins" } ?: "${DIAMOND_FONTS[name]} diamonds")

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.*
+import com.example.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -152,7 +153,7 @@ fun DiamondBuyDialog(vm: FiltromViewModel, onClose: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf("") }
     val packs = PACKS.filter { it.diamonds > 0 || it.id == "gold" }
 
-    FullPage("Diamonds kharido", onClose) {
+    FullPage(com.example.util.L("Buy diamonds", "Diamonds kharido"), onClose) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(
@@ -473,7 +474,7 @@ private fun ThemeCard(t: AppTheme, has: Boolean, applied: Boolean, onClick: () -
                 colors = ButtonDefaults.buttonColors(containerColor = text, contentColor = Color(t.bg))
             ) {
                 if (applied) Text(L("Applied", "Lagi hai"), color = text)
-                else if (has) Text("Lagao")
+                else if (has) Text(com.example.util.L("Apply", "Lagao"))
                 else if (t.premium) Text(L("Get Premium", "Premium lo"))
                 else {
                     DiamondIcon(16.dp)
@@ -544,7 +545,7 @@ fun AdminPaymentsCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             onDismissRequest = { confirm = null },
             title = { Text(if (ok) L("Approve?", "Approve karein?") else L("Reject?", "Reject karein?")) },
             text = { Text("UTR ${r.utr} · @${r.name}") },
-            confirmButton = { TextButton(onClick = { confirm = null; decide(r, ok) }) { Text("Haan") } },
+            confirmButton = { TextButton(onClick = { confirm = null; decide(r, ok) }) { Text(com.example.util.L("Yes", "Haan")) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(L("No", "Nahi")) } }
         )
     }

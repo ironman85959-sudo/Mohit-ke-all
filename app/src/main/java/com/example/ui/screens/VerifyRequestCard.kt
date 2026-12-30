@@ -14,7 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,7 +112,7 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                                 }
                                 runCatching { ctx.startActivity(i) }
                             }
-                        ) { Text("Email likho") }
+                        ) { Text(com.example.util.L("Enter email", "Email likho")) }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !requested,

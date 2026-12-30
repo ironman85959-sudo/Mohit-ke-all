@@ -31,7 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -269,7 +269,7 @@ fun CoinStoreDialog(vm: FiltromViewModel, eco: EconomyRepository, onDismiss: () 
                             Button(onClick = {
                                 scope.launch {
                                     val (err, got) = eco.redeemCoupon(uid, code)
-                                    if (err == null) { toast("+$got coins mil gaye"); code = "" } else toast(err)
+                                    if (err == null) { toast(com.example.util.L("+$got coins earned", "+$got coins mil gaye")); code = "" } else toast(err)
                                 }
                             }) { Text("Apply") }
                         }
@@ -458,7 +458,7 @@ fun AdminEconomyCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                 }
                 OutlinedTextField(
                     value = gems, onValueChange = { gems = it.filter { c -> c.isDigit() }.take(9) },
-                    label = { Text("Kitne diamonds") }, singleLine = true,
+                    label = { Text(com.example.util.L("How many diamonds", "Kitne diamonds")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -20,7 +20,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.util.AppLang
+import com.example.util.AutoText
 import com.example.util.L
 import com.example.util.LowRam
 import kotlinx.coroutines.delay
@@ -56,7 +58,9 @@ object Intro {
 fun IntroGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     var first by remember { mutableStateOf(!Intro.seen(context)) }
-    if (first || Intro.replay) {
+    if (!AppLang.chosen) {
+        LanguagePicker()
+    } else if (first || Intro.replay) {
         IntroScreen {
             Intro.markSeen(context)
             first = false
@@ -64,6 +68,48 @@ fun IntroGate(content: @Composable () -> Unit) {
         }
     } else {
         content()
+    }
+}
+
+/** First screen on a new install: pick the app's language. */
+@Composable
+private fun LanguagePicker() {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().background(Color(0xFF07071A)).safeDrawingPadding().padding(20.dp)) {
+        Icon(Icons.Rounded.Translate, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("Choose your language", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+        Text("भाषा चुनें · Elige tu idioma · اختر لغتك", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppLang.options.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (code, name) ->
+                        val on = AppLang.code == code
+                        Box(
+                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(18.dp))
+                                .background(if (on) Color(0xFF7C3AED) else Color.White.copy(alpha = 0.10f))
+                                .clickable { AppLang.set(context, code); AppLang.hold() },
+                            contentAlignment = Alignment.Center
+                        ) { androidx.compose.material3.Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        if (AppLang.code != "en" && AppLang.code != "hing") Text(
+            when {
+                AutoText.ready -> "✓"
+                AutoText.failed -> "Connect to the internet once to download this language."
+                else -> "Downloading language…"
+            },
+            color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp)
+        )
+        Button(
+            onClick = { AppLang.confirm(context) },
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF12102E)),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) { Text(L("Continue", "Aage badho"), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

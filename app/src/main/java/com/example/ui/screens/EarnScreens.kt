@@ -30,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -164,7 +164,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                     Column(Modifier.weight(1f)) {
                         Text(t.title, fontWeight = FontWeight.Bold)
                         Text(
-                            t.desc + "  ·  " + have(t) + if (t.daily) "  ·  daily" else "  ·  ek baar",
+                            t.desc + "  ·  " + have(t) + if (t.daily) "  ·  daily" else com.example.util.L("  ·  once", "  ·  ek baar"),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +180,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                             com.example.ui.components.showRewardedVideo(activity) {
                                 vm.viewModelScope.launch {
                                     val e = eco.claimTask(uid, t)
-                                    Toast.makeText(activity, e ?: "+${t.reward} coins mil gaye", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(activity, e ?: com.example.util.L("+${t.reward} coins earned", "+${t.reward} coins mil gaye"), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }) { Text("Watch") }
@@ -188,7 +188,7 @@ fun EarnTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, modifier:
                             val appCtx = ctx.applicationContext
                             vm.viewModelScope.launch {
                                 val e = eco.claimTask(uid, t)
-                                Toast.makeText(appCtx, e ?: "+${t.reward} coins mil gaye", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(appCtx, e ?: com.example.util.L("+${t.reward} coins earned", "+${t.reward} coins mil gaye"), Toast.LENGTH_SHORT).show()
                             }
                         }) { Text("Claim") }
                         else -> OutlinedButton(onClick = {}, enabled = false) { Text("Pending") }
@@ -241,7 +241,7 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CoinIcon(14.dp)
                             Spacer(Modifier.width(4.dp))
-                            Text("${p.coins} coins · ${p.days} din", style = MaterialTheme.typography.bodySmall)
+                            Text(com.example.util.L("${p.coins} coins · ${p.days} days", "${p.coins} coins · ${p.days} din"), style = MaterialTheme.typography.bodySmall)
                         }
                         if (p.expiresAt > 0L) {
                             Text(
@@ -277,7 +277,7 @@ fun PromoteTab(eco: EconomyRepository, vm: FiltromViewModel, uid: String, wallet
                         val e = eco.promoteReel(uid, reelId, p)
                         Toast.makeText(ctx, e ?: L("Promotion started", "Promotion shuru ho gayi"), Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Haan") }
+                }) { Text(com.example.util.L("Yes", "Haan")) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
         )
@@ -305,7 +305,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Section("Reel promotion plans") {
-            Text("Jaise: 100 coins = 3 din. 'Days valid' bharoge to limited-time offer banega.", style = MaterialTheme.typography.bodySmall)
+            Text(com.example.util.L("Example: 100 coins = 3 days. Filling 'Days valid' makes it a limited-time offer.", "Jaise: 100 coins = 3 din. 'Days valid' bharoge to limited-time offer banega."), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 value = pName, onValueChange = { pName = it.take(40) }, label = { Text("Plan name") },
                 singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -336,7 +336,7 @@ fun AdminPromoCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     Column(Modifier.weight(1f)) {
                         Text(p.name + if (!p.active) " (OFF)" else "", fontWeight = FontWeight.Bold)
                         Text(
-                            "${p.coins} coins · ${p.days} din · " +
+                            com.example.util.L("${p.coins} coins · ${p.days} days · ", "${p.coins} coins · ${p.days} din · ") +
                                 (if (p.expiresAt > 0L) "till " + DateFormat.getDateInstance().format(Date(p.expiresAt)) else "always"),
                             style = MaterialTheme.typography.bodySmall
                         )

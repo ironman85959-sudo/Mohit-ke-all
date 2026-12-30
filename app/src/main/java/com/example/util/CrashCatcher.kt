@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -65,7 +65,7 @@ object CrashCatcher {
                     val board = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     board.setPrimaryClip(ClipData.newPlainText("crash", text))
                 }, modifier = Modifier.fillMaxWidth()) { Text(com.example.util.L("Copy error", "Error copy karo")) }
-                TextButton(onClick = onClose) { Text("App kholo") }
+                TextButton(onClick = onClose) { Text(com.example.util.L("Open app", "App kholo")) }
                 Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }
         }

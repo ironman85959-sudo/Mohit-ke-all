@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
+import com.example.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -26,7 +27,7 @@ fun FontPickerButton() {
     if (!open) return
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text("Font chuno") },
+        title = { Text(com.example.util.L("Choose a font", "Font chuno")) },
         text = {
             LazyColumn {
                 item { TextButton(onClick = { AppFontChoice.set(context, ""); open = false }) { Text(com.example.util.L("Theme default", "Theme wala (default)")) } }

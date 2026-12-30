@@ -335,7 +335,7 @@ class FiltromViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun emitToast(message: String) {
-        _toast.tryEmit(message)
+        _toast.tryEmit(com.example.util.tr(message))
     }
 
     fun currentProfile(): UserProfile? = (currentUserState.value as? UiState.Success)?.data

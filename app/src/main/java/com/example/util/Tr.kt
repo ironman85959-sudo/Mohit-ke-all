@@ -9,30 +9,54 @@ import androidx.compose.runtime.setValue
 object AppLang {
     val options = listOf(
         "en" to "English", "hi" to "हिन्दी", "hing" to "Hinglish",
-        "es" to "Español", "id" to "Indonesia", "bn" to "বাংলা"
+        "es" to "Español", "id" to "Indonesia", "bn" to "বাংলা",
+        "fr" to "Français", "pt" to "Português", "de" to "Deutsch",
+        "ar" to "العربية", "ru" to "Русский", "ur" to "اردو",
+        "ta" to "தமிழ்", "te" to "తెలుగు", "mr" to "मराठी", "ja" to "日本語"
     )
     var code by mutableStateOf("en")
+        private set
+
+    /** false until the person picks a language on the first screen. */
+    var chosen by mutableStateOf(true)
         private set
 
     private fun store(context: Context) = context.getSharedPreferences("app_lang", Context.MODE_PRIVATE)
 
     fun load(context: Context) {
+        chosen = store(context).getBoolean("picked", false)
         code = store(context).getString("code", null)
             ?: java.util.Locale.getDefault().language.takeIf { d -> options.any { it.first == d } }
             ?: "en"
+        AutoText.use(context.applicationContext, code)
     }
 
     fun set(context: Context, value: String) {
         code = value
+        chosen = true
         store(context).edit().putString("code", value).apply()
+        AutoText.use(context.applicationContext, value)
+    }
+
+    /** Keep the picker open after a tap, until Continue is pressed. */
+    fun hold() {
+        chosen = false
+    }
+
+    fun confirm(context: Context) {
+        chosen = true
+        store(context).edit().putString("code", code).putBoolean("picked", true).apply()
     }
 }
 
 private val order = listOf("hi", "hing", "es", "id", "bn")
 
 fun tr(key: String): String {
-    val index = order.indexOf(AppLang.code)
-    return if (index < 0) key else table[key]?.get(index) ?: key
+    val code = AppLang.code
+    if (code == "en") return key
+    val index = order.indexOf(code)
+    val fromTable = if (index < 0) null else table[key]?.get(index)
+    return fromTable ?: AutoText.lookup(key) ?: key
 }
 
 private val table: Map<String, Array<String>> = mapOf(
@@ -168,8 +192,4 @@ private val table: Map<String, Array<String>> = mapOf(
 
 /** Toast/error/message: Hinglish sirf tab jab app ki language Hinglish ya Hindi ho, warna English. */
 fun L(english: String, hinglish: String): String =
-    when (AppLang.code) {
-        "hing" -> hinglish
-        "hi" -> table[english]?.get(0) ?: hinglish
-        else -> tr(english)
-    }
+    if (AppLang.code == "hing") hinglish else tr(english)

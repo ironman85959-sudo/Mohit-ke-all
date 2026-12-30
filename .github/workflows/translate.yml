@@ -19,7 +19,7 @@ jobs:
         with: { python-version: '3.11' }
       - run: |
           pip install -q torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "numpy<2" transformers==4.44.2 ctranslate2==4.4.0 sentencepiece==0.2.0
+          pip install -q "numpy<2" transformers==4.44.2 ctranslate2==4.6.0 sentencepiece==0.2.0
       - run: ct2-transformers-converter --model facebook/m2m100_1.2B --output_dir m2m --quantization int8
       - run: python tools/translate_ui.py ${{ matrix.lang }}
       - uses: actions/upload-artifact@v4

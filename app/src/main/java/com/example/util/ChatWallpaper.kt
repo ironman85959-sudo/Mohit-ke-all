@@ -221,7 +221,7 @@ object ChatWallpaper {
                                         }
                                     }.await()
                                 }.onSuccess { use(w.id) }
-                                    .onFailure { Toast.makeText(context, it.message ?: "Purchase fail hui.", Toast.LENGTH_LONG).show() }
+                                    .onFailure { Toast.makeText(context, it.message ?: com.example.util.L("Purchase failed.", "Purchase fail hui."), Toast.LENGTH_LONG).show() }
                                 buying = false
                                 confirm = null
                             }

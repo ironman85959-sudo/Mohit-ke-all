@@ -128,7 +128,7 @@ fun VerifyRequestCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                                             )
                                         ).await()
                                         requested = true
-                                        vm.emitToast("Request admin ko bhej di.")
+                                        vm.emitToast(com.example.util.L("Request sent to the admin.", "Request admin ko bhej di."))
                                     }.onFailure { vm.emitToast(L("Request was not sent.", "Request nahi gayi.")) }
                                 }
                             }

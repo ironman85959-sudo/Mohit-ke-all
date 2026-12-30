@@ -73,6 +73,8 @@ fun SignupWizard(onClose: () -> Unit, onSignedIn: () -> Unit) {
                 onSignedIn()
                 onClose()
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                 agePrefs(context).edit().remove("pending_year").apply()
                 error = friendlyAuthError(e)
             } finally {

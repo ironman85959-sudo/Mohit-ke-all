@@ -132,6 +132,7 @@ private fun claim(drop: Drop, done: (String) -> Unit) {
 /** Parachute box near the title. Only shown to the account that has a drop waiting. */
 @Composable
 fun AirdropBox() {
+    if (com.example.util.AppControl.blocked("noairdrop")) return
     val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
     val context = LocalContext.current.applicationContext
     var all by remember(uid) { mutableStateOf(emptyList<Drop>()) }

@@ -1252,7 +1252,7 @@ fun ReelStudioDialog(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Video ki original awaaz rakho", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Text(com.example.util.L("Keep the original video sound", "Video ki original awaaz rakho"), color = Color.White, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = keepAudio, onCheckedChange = { keepAudio = it })
                 }
@@ -1271,7 +1271,7 @@ fun ReelStudioDialog(
                 if (videoUri != null) {
                     val coverMax = maxOf(editState.outputLength(), 0.5f)
                     Text(
-                        "Cover frame ${"%.1f".format(thumbSec.coerceIn(0f, coverMax))}s (reel ka thumbnail)",
+                        com.example.util.L("Cover frame ${"%.1f".format(thumbSec.coerceIn(0f, coverMax))}s (reel thumbnail)", "Cover frame ${"%.1f".format(thumbSec.coerceIn(0f, coverMax))}s (reel ka thumbnail)"),
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall
                     )

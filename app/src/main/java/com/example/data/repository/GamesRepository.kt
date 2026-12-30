@@ -161,6 +161,8 @@ class GamesRepository(
             File(dir, "${g.id}_v$v.html").writeText(html)
             Result.success(html)
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             // Internet na ho to purani saved version chala do
             val old = cached(g.id).firstOrNull()
             if (old != null) Result.success(old.readText()) else Result.failure(e)

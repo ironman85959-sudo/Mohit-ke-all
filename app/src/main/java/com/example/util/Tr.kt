@@ -115,4 +115,8 @@ private val table: Map<String, Array<String>> = mapOf(
 
 /** Toast/error/message: Hinglish sirf tab jab app ki language Hinglish ya Hindi ho, warna English. */
 fun L(english: String, hinglish: String): String =
-    if (AppLang.code == "hing" || AppLang.code == "hi") hinglish else english
+    when (AppLang.code) {
+        "hing" -> hinglish
+        "hi" -> table[english]?.get(0) ?: hinglish
+        else -> tr(english)
+    }

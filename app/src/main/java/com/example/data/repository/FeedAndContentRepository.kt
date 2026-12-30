@@ -779,6 +779,8 @@ class FeedAndContentRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             handleFirestoreError(e, op, path)
             Result.failure(e)
         }

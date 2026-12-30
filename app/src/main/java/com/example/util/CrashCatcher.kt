@@ -60,11 +60,11 @@ object CrashCatcher {
                 Modifier.safeDrawingPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("App pichli baar band ho gayi thi", style = MaterialTheme.typography.titleLarge)
+                Text(com.example.util.L("The app closed unexpectedly last time", "App pichli baar band ho gayi thi"), style = MaterialTheme.typography.titleLarge)
                 Button(onClick = {
                     val board = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     board.setPrimaryClip(ClipData.newPlainText("crash", text))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Error copy karo") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(com.example.util.L("Copy error", "Error copy karo")) }
                 TextButton(onClick = onClose) { Text("App kholo") }
                 Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }

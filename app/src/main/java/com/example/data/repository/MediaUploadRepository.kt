@@ -200,7 +200,9 @@ class MediaUploadRepository(private val context: Context) {
                     if (resp.isSuccessful) return JSONObject(raw).getString("secure_url")
                     last = IllegalStateException("Upload failed (${resp.code})")
                 }
-            } catch (e: Exception) { last = e }
+            } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                last = e }
         }
         throw last ?: IllegalStateException("Upload failed")
     }

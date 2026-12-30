@@ -25,6 +25,8 @@ private suspend fun useInvite(code: String): String {
         batch.commit().await()
         L("You both got 20 coins!", "Dono ko 20 coins mil gaye!")
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         L("The code did not apply. It works only once on a new account.", "Code nahi laga. Ye sirf naye account par ek baar chalta hai.")
     }
 }
@@ -45,7 +47,7 @@ fun InviteButton() {
             Column {
                 Text(L("Your code:", "Aapka code:"))
                 SelectionContainer { Text(FirebaseAuth.getInstance().currentUser?.uid ?: "") }
-                OutlinedTextField(value = code, onValueChange = { code = it.trim() }, label = { Text("Dost ka code") })
+                OutlinedTextField(value = code, onValueChange = { code = it.trim() }, label = { Text(com.example.util.L("Friend's code", "Dost ka code")) })
                 Text(message)
             }
         },

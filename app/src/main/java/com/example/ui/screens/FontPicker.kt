@@ -22,14 +22,14 @@ internal object AppFontChoice {
 fun FontPickerButton() {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("App font badlo") }
+    TextButton(onClick = { open = true }) { Text(com.example.util.L("Change app font", "App font badlo")) }
     if (!open) return
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text("Font chuno") },
         text = {
             LazyColumn {
-                item { TextButton(onClick = { AppFontChoice.set(context, ""); open = false }) { Text("Theme wala (default)") } }
+                item { TextButton(onClick = { AppFontChoice.set(context, ""); open = false }) { Text(com.example.util.L("Theme default", "Theme wala (default)")) } }
                 items(FONT_CHOICES.size) { i ->
                     val name = FONT_CHOICES[i].first
                     TextButton(onClick = { AppFontChoice.set(context, "f_" + name); open = false }) {

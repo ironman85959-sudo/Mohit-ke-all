@@ -61,6 +61,8 @@ class ReelUploadWorker(context: Context, params: WorkerParameters) : CoroutineWo
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             if (e !is Permanent && runAttemptCount < MAX_ATTEMPTS) {
                 Result.retry()
             } else {

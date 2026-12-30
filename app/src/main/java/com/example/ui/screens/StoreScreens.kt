@@ -150,7 +150,7 @@ fun DiamondBuyDialog(vm: FiltromViewModel, onClose: () -> Unit) {
     val uid = vm.currentUserId
     val mine = requests(uid, false)
     var selected by rememberSaveable { mutableStateOf("") }
-    val packs = PACKS.filter { it.diamonds > 0 }
+    val packs = PACKS.filter { it.diamonds > 0 || it.id == "gold" }
 
     FullPage("Diamonds kharido", onClose) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -202,7 +202,9 @@ private fun PayBlock(vm: FiltromViewModel, p: Pack, open: Boolean, onOpen: () ->
     var utr by rememberSaveable(p.id) { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var showQr by remember { mutableStateOf(false) }
-    val link = "upi://pay?pa=${Uri.encode(UPI_ID, "@")}&pn=Filtrom&am=${p.rupees}&cu=INR"
+    val first = requests(vm.currentUserId, false).none { it.status == "approved" || it.status == "pending" }
+    val price = if (first) firstPrice(p.rupees) else p.rupees
+    val link = "upi://pay?pa=${Uri.encode(UPI_ID, "@")}&pn=Filtrom&am=$price&cu=INR"
 
     fun copy() {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -238,7 +240,11 @@ private fun PayBlock(vm: FiltromViewModel, p: Pack, open: Boolean, onOpen: () ->
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.diamonds > 0) DiamondIcon(40.dp) else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.WorkspacePremium, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(40.dp))
             Text(p.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            Button(onClick = { pay() }, modifier = Modifier.fillMaxWidth()) { Text("Pay ₹${p.rupees}") }
+            Button(onClick = { pay() }, modifier = Modifier.fillMaxWidth()) { Text("Pay ₹$price") }
+            if (first) Text(
+                L("20% off your first purchase (normal ₹${p.rupees})", "Pehli kharidari par 20% off (normal ₹${p.rupees})"),
+                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E9E55)
+            )
             if (!open) {
                 TextButton(onClick = onOpen) { Text(L("Paid? Enter the UTR", "Pay kar diya? UTR daalo")) }
             } else {
@@ -497,8 +503,12 @@ fun AdminPaymentsCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             val pending = tx.get(ref).getString("status") == "pending"
             if (pending) {
                 tx.update(ref, "status", if (ok) "approved" else "rejected")
-                if (ok && p.id == "premium") tx.set(db.collection("profileStyle").document(r.uid), mapOf("premium" to true), SetOptions.merge())
-                else if (ok) tx.set(db.collection("dwallets").document(r.uid), mapOf("diamonds" to FieldValue.increment(p.diamonds)), SetOptions.merge())
+                if (ok) {
+                    val style = db.collection("profileStyle").document(r.uid)
+                    if (p.id == "premium" || p.id == "combo") tx.set(style, mapOf("premium" to true), SetOptions.merge())
+                    if (p.id == "gold") tx.set(style, mapOf("badges" to FieldValue.arrayUnion("Gold Supporter")), SetOptions.merge())
+                    if (p.diamonds > 0) tx.set(db.collection("dwallets").document(r.uid), mapOf("diamonds" to FieldValue.increment(p.diamonds)), SetOptions.merge())
+                }
             }
             pending
         }.addOnSuccessListener { toast(ctx, if (ok) L("Approved", "Approve ho gaya") else L("Rejected", "Reject ho gaya")) }
@@ -512,7 +522,13 @@ fun AdminPaymentsCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
             val p = PACKS.find { it.id == r.pack }
             Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("@${r.name} · ${p?.label ?: r.pack} · ₹${p?.rupees ?: "?"}", fontWeight = FontWeight.Bold)
+                    // first purchase: the buyer was shown 20% less
+                    val first by produceState<Boolean?>(null, r.uid) {
+                        db.collection("purchases").whereEqualTo("uid", r.uid).get()
+                            .addOnSuccessListener { s -> value = s.documents.none { it.getString("status") == "approved" } }
+                    }
+                    val amount = p?.let { if (first == true) firstPrice(it.rupees) else it.rupees }
+                    Text("@${r.name} · ${p?.label ?: r.pack} · ₹${amount ?: "?"}" + if (first == true) " (first purchase, 20% off)" else "", fontWeight = FontWeight.Bold)
                     Text("UTR: ${r.utr}")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { confirm = r to true }) { Text("Approve") }

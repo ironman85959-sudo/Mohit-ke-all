@@ -185,6 +185,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         err
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Purchase failed."
     }
 
@@ -194,6 +196,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         db.collection("profileStyle").document(uid).update(field, id).await()
         null
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Could not equip."
     }
 
@@ -234,6 +238,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             }).await()
             err to (if (err == null) got else 0L)
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             (e.message ?: "Could not redeem.") to 0L
         }
     }
@@ -277,6 +283,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         null
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Failed."
     }
 
@@ -290,6 +298,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         L("Done. New balance: $now diamonds", "Ho gaya. Naya balance: $now diamonds")
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Failed."
     }
 
@@ -297,6 +307,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         db.collection("store").document(id).update("price", price).await()
         null
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Failed."
     }
 
@@ -319,6 +331,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         null
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Failed."
     }
 
@@ -333,6 +347,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         ).await()
         null
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: "Failed."
     }
 
@@ -358,6 +374,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             ).await()
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             e.message ?: "Failed."
         }
     }
@@ -413,6 +431,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             }).await()
             err
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             e.message ?: "Failed."
         }
     }
@@ -494,6 +514,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         err
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: L("Could not claim.", "Claim nahi ho paya.")
     }
 
@@ -561,6 +583,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         }).await()
         err
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         e.message ?: L("Could not promote.", "Promote nahi ho paya.")
     }
 
@@ -576,6 +600,8 @@ class EconomyRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             ).await()
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             e.message ?: "Failed."
         }
     }

@@ -52,6 +52,8 @@ object ReelUploader {
                 File(folder, "job.json").writeText(job.toString())
             }
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             folder.deleteRecursively()
             pendingEdits.remove(id)
             throw e

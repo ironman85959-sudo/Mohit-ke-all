@@ -59,7 +59,7 @@ fun FontShop(modifier: Modifier = Modifier) {
             val owned = list(doc.get("owned"))
             val balance = doc.getLong(money) ?: 0
             if (id !in owned) {
-                check(balance >= price) { "Balance kam hai." }
+                check(balance >= price) { com.example.util.L("Not enough balance.", "Balance kam hai.") }
                 val data = mutableMapOf<String, Any>(money to balance - price, "owned" to owned + id)
                 if (coinPrice != null) data["updatedAt"] = FieldValue.serverTimestamp()
                 tx.update(ref, data)
@@ -91,7 +91,7 @@ fun FontShop(modifier: Modifier = Modifier) {
                             Text(name, style = MaterialTheme.typography.labelSmall)
                         }
                         when {
-                            active == "f_$name" -> Text("Laga hai")
+                            active == "f_$name" -> Text(com.example.util.L("In use", "Laga hai"))
                             owns -> Button(onClick = { AppFontChoice.set(context, "f_$name") }) { Text("Lagao") }
                             name in PREMIUM_FONTS -> Text("Premium only")
                             else -> Button(onClick = { buy = name }) {

@@ -233,6 +233,8 @@ fun AccessKeyEntry(vm: FiltromViewModel) {
                                 }
                             }
                         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                             errorText(e)
                         }
                     }

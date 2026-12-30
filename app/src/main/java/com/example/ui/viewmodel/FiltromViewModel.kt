@@ -606,6 +606,8 @@ class FiltromViewModel(
     ) {
         if (com.example.util.AppControl.blocked("posts")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
+        com.example.util.AppControl.textError(text, isPost = true)?.let { emitToast(it); return }
+        if (com.example.util.AppControl.tooNew(me.createdAt)) { emitToast(L("New accounts can post after 24 hours.", "Naye account 24 ghante baad post kar sakte hain.")); return }
         if (text.isBlank() && imageUris.isEmpty() && pollOptions.size < 2) {
             emitToast("Write something, add photos, or add a poll.")
             return
@@ -652,6 +654,7 @@ class FiltromViewModel(
 
     fun addPostComment(post: PostItem, text: String, replyToId: String?) {
         if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
+        com.example.util.AppControl.textError(text)?.let { emitToast(it); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -783,6 +786,7 @@ class FiltromViewModel(
 
     fun addStoryComment(storyId: String, text: String) {
         if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
+        com.example.util.AppControl.textError(text)?.let { emitToast(it); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -867,6 +871,8 @@ class FiltromViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                 emitToast(e.message ?: L("Upload did not start.", "Upload shuru nahi hui."))
                 onError()
             }
@@ -922,6 +928,7 @@ class FiltromViewModel(
 
     fun addReelComment(reel: ReelItem, text: String) {
         if (com.example.util.AppControl.blocked("comments")) { emitToast(com.example.util.AppControl.PAUSED); return }
+        com.example.util.AppControl.textError(text)?.let { emitToast(it); return }
         val me = currentProfile() ?: return
         if (text.isBlank() || !checkSafety(text)) return
         viewModelScope.launch {
@@ -1052,6 +1059,7 @@ class FiltromViewModel(
     ) {
         if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
+        com.example.util.AppControl.textError(text)?.let { emitToast(it); return }
         if (text.isBlank() && photoUri == null && sharedRef == null) return
         if (text.isNotBlank() && !checkChatSafety(text)) return
         viewModelScope.launch {
@@ -1142,6 +1150,7 @@ class FiltromViewModel(
     ) {
         if (com.example.util.AppControl.blocked("chat")) { emitToast(com.example.util.AppControl.PAUSED); return }
         val me = currentProfile() ?: return
+        com.example.util.AppControl.textError(text)?.let { emitToast(it); return }
         if (text.isBlank() && photoUri == null) return
         if (text.isNotBlank() && !checkChatSafety(text)) return
         viewModelScope.launch {

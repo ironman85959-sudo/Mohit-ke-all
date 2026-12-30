@@ -67,7 +67,7 @@ fun AdminAnnounce(modifier: Modifier = Modifier) {
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(text, { text = it.take(300) }, label = { Text("Announcement") }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { save(text) }, enabled = text.isNotBlank()) { Text("Sabko dikhao") }
+        Button(onClick = { save(text) }, enabled = text.isNotBlank()) { Text(com.example.util.L("Show to everyone", "Sabko dikhao")) }
         Button(onClick = { text = ""; save("") }) { Text("Hatao") }
     }
 }

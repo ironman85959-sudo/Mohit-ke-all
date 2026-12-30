@@ -138,7 +138,7 @@ class ReelEditState {
     }
 
     fun addVKey(): String? {
-        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        val t = currentOutTime() ?: return com.example.util.L("Keep the playhead inside a part you are keeping.", "Playhead kisi rakhe hue part ke andar rakho.")
         val cur = Keyframes.interpV(vkf.toList(), t, adjust)
         putVKey(VKey(t, cur.z, cur.px, cur.py, cur.rot, cur.op))
         return null
@@ -188,7 +188,7 @@ class ReelEditState {
 
     fun addLKey(i: Int): String? {
         val l = layers.getOrNull(i) ?: return null
-        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        val t = currentOutTime() ?: return com.example.util.L("Keep the playhead inside a part you are keeping.", "Playhead kisi rakhe hue part ke andar rakho.")
         putLKey(i, Keyframes.interpL(l.kf, t, l))
         return null
     }
@@ -239,7 +239,7 @@ class ReelEditState {
     fun addEvent(): String? {
         val len = outputLength()
         if (len <= 0f) return L("Choose a video first.", "Pehle video chuno.")
-        val t = currentOutTime() ?: return "Playhead kisi rakhe hue part ke andar rakho."
+        val t = currentOutTime() ?: return com.example.util.L("Keep the playhead inside a part you are keeping.", "Playhead kisi rakhe hue part ke andar rakho.")
         val d = if (evKind == TimelineFx.KIND_TRANS) 0.8f else evDur
         events.add(EditEvent(evKind, evName, minOf(t, maxOf(0f, len - 0.1f)), d))
         selEvent = events.lastIndex

@@ -175,6 +175,7 @@ private fun FiltromMainScaffold(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    if (tabHidden(selectedTab)) selectedTab = 0
     var showUploadSheet by remember { mutableStateOf(false) }
     var showUploadStudio by remember { mutableStateOf(false) }
     var openComposer by remember { mutableStateOf(false) }
@@ -182,6 +183,7 @@ private fun FiltromMainScaffold(
     var showNotifs by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showGames by remember { mutableStateOf(false) }
+    if (showGames && com.example.util.AppControl.blocked("games")) showGames = false
     var exploreQuery by remember { mutableStateOf("") }
     var chatInitialPeerUid by remember { mutableStateOf<String?>(null) }
 
@@ -311,6 +313,7 @@ private fun FiltromMainScaffold(
                 if (!useRail && !showSettings && !showGames && !showNotifs && otherProfileUid == null) {
                     NavigationBar(windowInsets = WindowInsets.navigationBars) {
                         NAV_TABS.forEachIndexed { idx, tab ->
+                            if (tabHidden(idx)) return@forEachIndexed
                             val selected = selectedTab == idx
                             // Beech wala + button (upload)
                             if (idx == 3) {
@@ -354,6 +357,7 @@ private fun FiltromMainScaffold(
                     NavigationRail {
                         IconButton(onClick = { showUploadSheet = true }) { UploadPlusIcon() }
                         NAV_TABS.forEachIndexed { idx, tab ->
+                            if (tabHidden(idx)) return@forEachIndexed
                             val selected = selectedTab == idx
                             NavigationRailItem(
                                 selected = selected,
@@ -590,3 +594,7 @@ private fun UploadStatusBar(vm: FiltromViewModel, status: com.example.data.uploa
         }
     }
 }
+
+private fun tabHidden(index: Int) =
+    (index == 1 && com.example.util.AppControl.blocked("hide_reels")) ||
+        (index == 2 && com.example.util.AppControl.blocked("hide_dreams"))

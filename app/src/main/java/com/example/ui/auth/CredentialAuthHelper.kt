@@ -43,6 +43,8 @@ class CredentialAuthHelper(
         } catch (_: NoCredentialException) {
             Result.failure(NoCredentialException("No saved Google account."))
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             Result.failure(e)
         }
     }
@@ -61,6 +63,8 @@ class CredentialAuthHelper(
         } catch (e: GetCredentialCancellationException) {
             Result.failure(Exception("Sign-in canceled."))
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             Log.e("CredentialAuthHelper", "Google Sign-In failed", e)
             Result.failure(Exception(e.localizedMessage ?: "Google Sign-In failed."))
         }
@@ -83,12 +87,16 @@ class CredentialAuthHelper(
             try {
                 beforeSignOutCleanup()
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                 Log.w("CredentialAuthHelper", "Pre-signout cleanup warning: ${e.message}")
             }
             auth.signOut()
             try {
                 credentialManager.clearCredentialState(ClearCredentialStateRequest())
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                 Log.w("CredentialAuthHelper", "Credential clear warning: ${e.message}")
             }
         }

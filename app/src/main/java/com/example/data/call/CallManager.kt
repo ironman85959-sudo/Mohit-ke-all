@@ -325,6 +325,8 @@ object CallManager {
             begin(Session(ref.id, ref, kind, gid, me, title, all.size > 2 || gid.isNotEmpty(), all), setOf(me), true)
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             // begin() beech me fail ho to session atka reh jata tha -> "already in a call"
             if (session != null) end("ended")
             e.message ?: "Could not start the call."
@@ -354,6 +356,8 @@ object CallManager {
             ).await()
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             end("ended")
             e.message ?: "Could not join."
         }

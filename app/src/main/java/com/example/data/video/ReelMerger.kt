@@ -102,6 +102,8 @@ class ReelMerger(private val context: Context) {
             out.delete()
             throw e
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             out.delete()
             Result.failure(e)
         }

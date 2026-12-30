@@ -195,7 +195,7 @@ fun AdminGamesCard(vm: FiltromViewModel, modifier: Modifier = Modifier) {
                     )
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it.take(24) },
-                        label = { Text("Game ka naam") }, singleLine = true, modifier = Modifier.weight(1f)
+                        label = { Text(com.example.util.L("Game name", "Game ka naam")) }, singleLine = true, modifier = Modifier.weight(1f)
                     )
                 }
                 OutlinedButton(

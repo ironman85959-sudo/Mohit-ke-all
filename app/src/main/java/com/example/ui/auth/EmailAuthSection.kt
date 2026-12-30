@@ -104,6 +104,8 @@ fun EmailAuthSection(
                         }
                         onSignedIn()
                     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                         onError(friendlyAuthError(e))
                     } finally {
                         loading = false
@@ -140,6 +142,8 @@ fun EmailAuthSection(
                             FirebaseAuth.getInstance().sendPasswordResetEmail(em).await()
                             info = "Password reset email sent. Check your inbox (and spam)."
                         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
                             onError(friendlyAuthError(e))
                         }
                     }

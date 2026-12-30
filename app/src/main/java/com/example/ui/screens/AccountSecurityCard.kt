@@ -45,7 +45,9 @@ fun AccountSecurityCard(modifier: Modifier = Modifier) {
 
     fun run(block: suspend () -> String) {
         scope.launch {
-            msg = try { block() } catch (e: Exception) { friendlyAuthError(e) }
+            msg = try { block() } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                friendlyAuthError(e) }
         }
     }
 

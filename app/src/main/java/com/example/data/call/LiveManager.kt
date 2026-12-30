@@ -151,6 +151,8 @@ object LiveManager {
             followers.take(30).forEach { f -> scope.launch { CallManager.notify(f, "glive") } }
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             e.message ?: "Could not go live."
         }
     }
@@ -174,6 +176,8 @@ object LiveManager {
             ref.update("viewers", FieldValue.arrayUnion(me)).await()
             null
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             finish("leave")
             e.message ?: "Could not open the live."
         }

@@ -229,6 +229,8 @@ class LocalMedia(
             videoTrack?.setEnabled(true)
             true
         } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
             runCatching { screenHelper?.dispose() }
             screenHelper = null
             runCatching { if (small) capturer?.startCapture(480, 360, 24) else capturer?.startCapture(640, 480, 24) }

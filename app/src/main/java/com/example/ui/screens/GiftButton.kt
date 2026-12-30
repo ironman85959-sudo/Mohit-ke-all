@@ -32,6 +32,8 @@ private suspend fun sendGift(to: String, kind: String, amount: Long): String {
             L("Gift sent!", "Gift bhej diya!")
         }.await()
     } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+               
         L("Gift not sent: ${e.message}", "Gift nahi gaya: ${e.message}")
     }
 }

@@ -268,6 +268,7 @@ fun ProfileScreen(
                                 )
                             )
                         )
+                        BannerSparks()
                     }
                 }
                 Column(
